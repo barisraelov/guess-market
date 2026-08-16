@@ -1,0 +1,25 @@
+# Build output
+out/
+dist/
+
+# Compiled classes and archives produced by the build
+*.class
+
+# The portable JDK and the unpacked JAXB distribution: large, machine-specific and
+# reproducible from scripts, so they are not worth version controlling.
+tools/
+
+# Generated documents - readme-content.txt is the source, these are built from it
+docs/readme.docx
+docs/readme.pdf
+
+# Saved system state files produced by the bonus feature
+*.gm
+
+# IDE and OS clutter
+.idea/
+*.iml
+.vscode/
+Thumbs.db
+desktop.ini
+REQUIREMENTS-CHECKLIST.md
