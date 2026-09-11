@@ -1,98 +1,64 @@
 package guessmarket.engine.api;
 
 import guessmarket.dto.CloseResultDTO;
+import guessmarket.dto.CreateEventRequest;
 import guessmarket.dto.EventDetailsDTO;
 import guessmarket.dto.EventSummaryDTO;
 import guessmarket.dto.LoadResultDTO;
-import guessmarket.dto.PurchaseRequestDTO;
+import guessmarket.dto.OpenResultDTO;
+import guessmarket.dto.OrderResultDTO;
 import guessmarket.dto.PurchaseResultDTO;
 import guessmarket.dto.StateFileResultDTO;
+import guessmarket.dto.UserDetailsDTO;
+import guessmarket.dto.UserEventInvolvementDTO;
+import guessmarket.dto.UserSummaryDTO;
+import guessmarket.dto.SideDTO;
 
 import java.util.List;
 
 /**
  * Everything a user interface is allowed to ask of the Guess Market system.
  *
- * <p>This is the only type a UI needs to know about: the concrete engine is named in
- * exactly one place, at application start-up. The engine itself is passive - it has no
- * idea who is calling it - and it answers exclusively in data transfer objects, never in
- * formatted text and never with its own internal objects.</p>
- *
- * <p>Problems are reported by throwing subclasses of
- * {@link guessmarket.engine.exception.GuessMarketException}, each carrying the detail
- * needed to explain to the user what went wrong.</p>
+ * <p>The engine is passive: it reacts to requests, answers exclusively in data transfer
+ * objects, and never exposes its own objects. Problems are reported by throwing subclasses
+ * of {@link guessmarket.engine.exception.GuessMarketException}.</p>
  */
 public interface GuessMarketEngine {
 
-    /**
-     * Takes in a system details file, replacing whatever was loaded before.
-     *
-     * <p>If the file turns out to be unusable the previously loaded system is left exactly
-     * as it was.</p>
-     *
-     * @param filePath the full path supplied by the user
-     * @throws guessmarket.engine.exception.FileLoadException when the file cannot be used
-     */
     LoadResultDTO loadSystemDetails(String filePath);
 
-    /**
-     * Whether a valid file has been loaded, so the UI can tell the user up front that a
-     * command is not available yet.
-     */
     boolean isSystemLoaded();
 
-    /**
-     * Every loaded event, in file order.
-     *
-     * @throws guessmarket.engine.exception.NoFileLoadedException if nothing is loaded
-     */
     List<EventSummaryDTO> getAllEvents();
 
-    /**
-     * Only the events that are still open for trading, in file order.
-     *
-     * @throws guessmarket.engine.exception.NoFileLoadedException if nothing is loaded
-     * @throws guessmarket.engine.exception.NoActiveEventsException if all events are closed
-     */
     List<EventSummaryDTO> getActiveEvents();
 
-    /**
-     * The full trading state of a single event.
-     *
-     * @throws guessmarket.engine.exception.EventNotFoundException if no such event exists
-     */
     EventDetailsDTO getEventDetails(int eventId);
 
-    /**
-     * Buys shares of one outcome of an event.
-     *
-     * @throws guessmarket.engine.exception.EventClosedException if the event is decided
-     * @throws guessmarket.engine.exception.InvalidQuantityException for a non-positive amount
-     * @throws guessmarket.engine.exception.InvalidSelectionException for an unknown option
-     */
-    PurchaseResultDTO participateInEvent(PurchaseRequestDTO request);
+    List<UserSummaryDTO> getAllUsers();
 
-    /**
-     * Decides an event in favour of one outcome and settles it.
-     *
-     * @param winningOptionNumber the 1-based winning option
-     * @throws guessmarket.engine.exception.EventClosedException if it is already decided
-     */
-    CloseResultDTO closeEvent(int eventId, int winningOptionNumber);
+    UserDetailsDTO getUserDetails(String userName);
 
-    /**
-     * Bonus: writes the whole current system, history included, to a file.
-     *
-     * @param pathWithoutExtension full path and file name, without an extension
-     */
+    UserEventInvolvementDTO getUserEventInvolvement(String userName, int eventId);
+
+    OpenResultDTO openEvent(String userName, int eventId);
+
+    CloseResultDTO closeEvent(String userName, int eventId, int winningOptionNumber);
+
+    PurchaseResultDTO buyLmsrShares(String userName, int eventId, int optionNumber, long quantity);
+
+    OrderResultDTO placeOrder(String userName,
+                              int eventId,
+                              int optionNumber,
+                              SideDTO side,
+                              long quantity,
+                              long priceCents);
+
+    OrderResultDTO cancelOrder(String userName, int eventId, long orderId);
+
+    EventSummaryDTO createEvent(CreateEventRequest request);
+
     StateFileResultDTO saveSystemState(String pathWithoutExtension);
 
-    /**
-     * Bonus: restores a system previously written by {@link #saveSystemState(String)}.
-     *
-     * <p>As with loading an XML file, a failure leaves the current system untouched.</p>
-     *
-     * @param pathWithoutExtension full path and file name, without an extension
-     */
     StateFileResultDTO loadSystemState(String pathWithoutExtension);
 }

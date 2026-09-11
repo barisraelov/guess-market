@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.chart.LineChart?>
+<?import javafx.scene.chart.NumberAxis?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.SplitPane?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.layout.FlowPane?>
+<?import javafx.scene.layout.VBox?>
+<SplitPane dividerPositions="0.28" xmlns:fx="http://javafx.com/fxml"
+           fx:controller="guessmarket.ui.fx.UsersTabController">
+    <VBox spacing="8" minWidth="220">
+        <Label text="Users table" styleClass="section-title"/>
+        <TableView fx:id="usersTable" VBox.vgrow="ALWAYS">
+            <columns>
+                <TableColumn fx:id="userNameColumn" text="Name" prefWidth="110"/>
+                <TableColumn fx:id="userBalanceColumn" text="Balance" prefWidth="90"/>
+                <TableColumn fx:id="userMmColumn" text="Market maker" prefWidth="110"/>
+                <TableColumn fx:id="userBlockedColumn" text="Blocked" prefWidth="70"/>
+            </columns>
+            <placeholder>
+                <Label text="No users loaded"/>
+            </placeholder>
+        </TableView>
+    </VBox>
+    <ScrollPane fitToWidth="true">
+        <VBox spacing="10" styleClass="details-card">
+            <FlowPane hgap="12" vgap="6">
+                <Label fx:id="userNameLabel" styleClass="section-title" text="Single user details"/>
+                <Label fx:id="blockedLabel" styleClass="blocked-label" text="Blocked" visible="false" managed="false"/>
+                <Label fx:id="accountBalanceLabel" styleClass="account-badge" text="Account Balance"/>
+                <Button fx:id="createEventButton" text="Create event" styleClass="action-button"/>
+            </FlowPane>
+            <Label text="Account balance over time" styleClass="subtle-label"/>
+            <LineChart fx:id="balanceChart" prefHeight="180" animated="false" legendVisible="true">
+                <xAxis>
+                    <NumberAxis label="Entry"/>
+                </xAxis>
+                <yAxis>
+                    <NumberAxis label="Balance"/>
+                </yAxis>
+            </LineChart>
+            <Label text="Events participation / owner" styleClass="section-title"/>
+            <TableView fx:id="participationTable" prefHeight="140">
+                <columns>
+                    <TableColumn fx:id="partNameColumn" text="Event" prefWidth="180"/>
+                    <TableColumn fx:id="partKindColumn" text="Type" prefWidth="100"/>
+                    <TableColumn fx:id="partStatusColumn" text="Status" prefWidth="90"/>
+                    <TableColumn fx:id="partRoleColumn" text="Role" prefWidth="110"/>
+                </columns>
+                <placeholder>
+                    <Label text="This user is not yet involved in any event"/>
+                </placeholder>
+            </TableView>
+            <VBox fx:id="userEventDetailsPane" spacing="8">
+                <Label fx:id="involvementTitle" styleClass="section-title" text="Single event details and trade"/>
+                <Label fx:id="involvementMeta"/>
+                <TableView fx:id="holdingsTable" prefHeight="110">
+                    <columns>
+                        <TableColumn fx:id="holdOptionColumn" text="Option" prefWidth="120"/>
+                        <TableColumn fx:id="holdSharesColumn" text="Shares" prefWidth="70"/>
+                        <TableColumn fx:id="holdPaidColumn" text="Paid" prefWidth="90"/>
+                        <TableColumn fx:id="holdCommissionColumn" text="Commission" prefWidth="100"/>
+                        <TableColumn fx:id="holdValueColumn" text="Value" prefWidth="90"/>
+                    </columns>
+                </TableView>
+                <Label fx:id="totalCommissionPaidLabel"/>
+                <Label fx:id="profitLossLabel"/>
+                <Label fx:id="winnerLabel"/>
+                <Label text="This user trades (newest first)" styleClass="subtle-label"/>
+                <TableView fx:id="userTradesTable" prefHeight="140">
+                    <columns>
+                        <TableColumn fx:id="userTradeOptionColumn" text="Option" prefWidth="120"/>
+                        <TableColumn fx:id="userTradeQtyColumn" text="Shares" prefWidth="70"/>
+                        <TableColumn fx:id="userTradePaidColumn" text="Paid" prefWidth="90"/>
+                        <TableColumn fx:id="userTradeCommissionColumn" text="Commission" prefWidth="100"/>
+                    </columns>
+                    <placeholder>
+                        <Label text="No trades yet"/>
+                    </placeholder>
+                </TableView>
+                <VBox fx:id="lifecycleBox" spacing="8">
+                    <Label text="Market-maker actions" styleClass="section-title"/>
+                    <FlowPane hgap="8" vgap="6">
+                        <Button fx:id="openEventButton" text="Open event" styleClass="action-button"/>
+                        <Label text="Winning option"/>
+                        <ComboBox fx:id="winningOptionBox" prefWidth="160"/>
+                        <Button fx:id="closeEventButton" text="Close event"/>
+                    </FlowPane>
+                </VBox>
+                <VBox fx:id="tradeHost"/>
+            </VBox>
+        </VBox>
+    </ScrollPane>
+</SplitPane>

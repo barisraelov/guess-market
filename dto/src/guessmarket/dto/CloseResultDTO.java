@@ -3,8 +3,7 @@ package guessmarket.dto;
 import java.io.Serializable;
 
 /**
- * The outcome of closing an event: the settlement breakdown, plus the final state of the
- * event so the caller can present the summary immediately.
+ * The outcome of closing an event: the settlement breakdown, plus the final state.
  */
 public final class CloseResultDTO implements Serializable {
 
@@ -12,22 +11,25 @@ public final class CloseResultDTO implements Serializable {
 
     private final String winningOptionName;
     private final long winningShares;
-    private final double grossPayout;
-    private final double closingCommission;
-    private final double netPaidToWinners;
+    private final long grossPayoutCents;
+    private final long closingCommissionCents;
+    private final long leftoverReturnedCents;
+    private final int cancelledOrderCount;
     private final EventDetailsDTO eventAfterClose;
 
     public CloseResultDTO(String winningOptionName,
                           long winningShares,
-                          double grossPayout,
-                          double closingCommission,
-                          double netPaidToWinners,
+                          long grossPayoutCents,
+                          long closingCommissionCents,
+                          long leftoverReturnedCents,
+                          int cancelledOrderCount,
                           EventDetailsDTO eventAfterClose) {
         this.winningOptionName = winningOptionName;
         this.winningShares = winningShares;
-        this.grossPayout = grossPayout;
-        this.closingCommission = closingCommission;
-        this.netPaidToWinners = netPaidToWinners;
+        this.grossPayoutCents = grossPayoutCents;
+        this.closingCommissionCents = closingCommissionCents;
+        this.leftoverReturnedCents = leftoverReturnedCents;
+        this.cancelledOrderCount = cancelledOrderCount;
         this.eventAfterClose = eventAfterClose;
     }
 
@@ -39,17 +41,32 @@ public final class CloseResultDTO implements Serializable {
         return winningShares;
     }
 
-    /** The full payout the winning shares are worth, before the closing commission. */
+    public long getGrossPayoutCents() {
+        return grossPayoutCents;
+    }
+
+    public long getClosingCommissionCents() {
+        return closingCommissionCents;
+    }
+
+    public long getLeftoverReturnedCents() {
+        return leftoverReturnedCents;
+    }
+
+    public int getCancelledOrderCount() {
+        return cancelledOrderCount;
+    }
+
     public double getGrossPayout() {
-        return grossPayout;
+        return grossPayoutCents / 100.0;
     }
 
     public double getClosingCommission() {
-        return closingCommission;
+        return closingCommissionCents / 100.0;
     }
 
     public double getNetPaidToWinners() {
-        return netPaidToWinners;
+        return (grossPayoutCents - closingCommissionCents) / 100.0;
     }
 
     public EventDetailsDTO getEventAfterClose() {

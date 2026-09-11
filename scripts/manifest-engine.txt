@@ -1,5 +1,4 @@
 Manifest-Version: 1.0
-Class-Path: guess-market-dto.jar jakarta.xml.bind-api.jar jaxb-core.jar jaxb-impl.jar jakarta.activation-api.jar angus-activation.jar
+Class-Path: guess-market-dto.jar lib/jaxb/jakarta.xml.bind-api.jar lib/jaxb/jaxb-core.jar lib/jaxb/jaxb-impl.jar lib/jaxb/jakarta.activation-api.jar lib/jaxb/angus-activation.jar
 Implementation-Title: Guess Market Engine
-Implementation-Version: 1.0
-
+Implementation-Version: 2.0

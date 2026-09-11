@@ -3,8 +3,7 @@ package guessmarket.dto;
 import java.io.Serializable;
 
 /**
- * The outcome of a purchase: how the payment broke down, plus the resulting state of the
- * event so the caller does not need a second round trip to display it.
+ * The outcome of a purchase: how the payment broke down, plus the resulting state.
  */
 public final class PurchaseResultDTO implements Serializable {
 
@@ -12,20 +11,26 @@ public final class PurchaseResultDTO implements Serializable {
 
     private final String optionName;
     private final long quantity;
-    private final double sharesCost;
-    private final double commissionPaid;
+    private final long costCents;
+    private final long commissionCents;
+    private final boolean buyerNowBlocked;
     private final EventDetailsDTO eventAfterPurchase;
+    private final UserSummaryDTO buyerAfterPurchase;
 
     public PurchaseResultDTO(String optionName,
                              long quantity,
-                             double sharesCost,
-                             double commissionPaid,
-                             EventDetailsDTO eventAfterPurchase) {
+                             long costCents,
+                             long commissionCents,
+                             boolean buyerNowBlocked,
+                             EventDetailsDTO eventAfterPurchase,
+                             UserSummaryDTO buyerAfterPurchase) {
         this.optionName = optionName;
         this.quantity = quantity;
-        this.sharesCost = sharesCost;
-        this.commissionPaid = commissionPaid;
+        this.costCents = costCents;
+        this.commissionCents = commissionCents;
+        this.buyerNowBlocked = buyerNowBlocked;
         this.eventAfterPurchase = eventAfterPurchase;
+        this.buyerAfterPurchase = buyerAfterPurchase;
     }
 
     public String getOptionName() {
@@ -36,19 +41,35 @@ public final class PurchaseResultDTO implements Serializable {
         return quantity;
     }
 
+    public long getCostCents() {
+        return costCents;
+    }
+
+    public long getCommissionCents() {
+        return commissionCents;
+    }
+
     public double getSharesCost() {
-        return sharesCost;
+        return costCents / 100.0;
     }
 
     public double getCommissionPaid() {
-        return commissionPaid;
+        return commissionCents / 100.0;
     }
 
     public double getTotalPaid() {
-        return sharesCost + commissionPaid;
+        return (costCents + commissionCents) / 100.0;
+    }
+
+    public boolean isBuyerNowBlocked() {
+        return buyerNowBlocked;
     }
 
     public EventDetailsDTO getEventAfterPurchase() {
         return eventAfterPurchase;
+    }
+
+    public UserSummaryDTO getBuyerAfterPurchase() {
+        return buyerAfterPurchase;
     }
 }

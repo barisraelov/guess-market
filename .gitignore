@@ -5,15 +5,16 @@ dist/
 # Compiled classes and archives produced by the build
 *.class
 
-# The portable JDK and the unpacked JAXB distribution: large, machine-specific and
-# reproducible from scripts, so they are not worth version controlling.
+# The portable JDK and the unpacked JAXB / JavaFX distributions: large and
+# reproducible from the course materials, so they are not worth version controlling.
 tools/
+lib/javafx/
 
 # Generated documents - readme-content.txt is the source, these are built from it
 docs/readme.docx
 docs/readme.pdf
 
-# Saved system state files produced by the bonus feature
+# Saved system state files from the exercise 1 bonus (not used in exercise 2)
 *.gm
 
 # IDE and OS clutter
@@ -22,4 +23,3 @@ docs/readme.pdf
 .vscode/
 Thumbs.db
 desktop.ini
-REQUIREMENTS-CHECKLIST.md

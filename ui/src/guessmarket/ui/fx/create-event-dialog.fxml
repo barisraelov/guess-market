@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.CheckBox?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TextArea?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.FlowPane?>
+<?import javafx.scene.layout.VBox?>
+<VBox xmlns:fx="http://javafx.com/fxml" fx:controller="guessmarket.ui.fx.CreateEventDialog"
+      spacing="10" styleClass="details-card" fx:id="createEventRoot">
+    <Label text="Create a new event" styleClass="section-title"/>
+    <Label fx:id="creatorLabel" styleClass="subtle-label"/>
+    <Label text="Name"/>
+    <TextField fx:id="createNameField" promptText="Event name"/>
+    <Label text="Description"/>
+    <TextArea fx:id="createDescriptionField" prefRowCount="3" wrapText="true"/>
+    <Label text="Option 1"/>
+    <TextField fx:id="createOptionOneField"/>
+    <Label text="Option 2"/>
+    <TextField fx:id="createOptionTwoField"/>
+    <FlowPane hgap="8" vgap="6">
+        <Label text="Commission %"/>
+        <TextField fx:id="createCommissionField" prefWidth="70" promptText="5"/>
+        <Label text="Commission type"/>
+        <ComboBox fx:id="createCommissionTypeBox" prefWidth="140"/>
+        <Label text="Type"/>
+        <ComboBox fx:id="createKindBox" prefWidth="140"/>
+    </FlowPane>
+    <VBox fx:id="lmsrFields" spacing="6">
+        <Label text="LMSR liquidity b"/>
+        <TextField fx:id="createLiquidityField" prefWidth="90" promptText="100"/>
+    </VBox>
+    <VBox fx:id="orderBookFields" spacing="6">
+        <FlowPane hgap="8" vgap="6">
+            <Label text="Initial investment"/>
+            <TextField fx:id="createInitialField" prefWidth="90" promptText="100"/>
+            <Label text="Base value d"/>
+            <TextField fx:id="createBaseValueField" prefWidth="90" promptText="1"/>
+            <CheckBox fx:id="createMintingBox" text="Allow minting"/>
+        </FlowPane>
+    </VBox>
+    <FlowPane hgap="8">
+        <Button fx:id="createEventSubmitButton" text="Create event" styleClass="action-button"/>
+        <Button fx:id="createEventCancelButton" text="Cancel"/>
+    </FlowPane>
+</VBox>

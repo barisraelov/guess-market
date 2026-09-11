@@ -5,6 +5,7 @@ package guessmarket.dto;
  */
 public enum EventStatusDTO {
 
+    NOT_STARTED("Not started"),
     ACTIVE("Active"),
     CLOSED("Closed");
 

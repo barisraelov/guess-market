@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.layout.FlowPane?>
+<fx:root type="javafx.scene.layout.FlowPane" hgap="12" vgap="4" styleClass="stats-bar"
+         xmlns:fx="http://javafx.com/fxml">
+    <Label fx:id="lastValue" styleClass="stat-value" text="LAST  N/A"/>
+    <Label fx:id="bidValue" styleClass="stat-value" text="BID  N/A"/>
+    <Label fx:id="askValue" styleClass="stat-value" text="ASK  N/A"/>
+    <Label fx:id="midValue" styleClass="stat-value" text="MID  N/A"/>
+    <Label fx:id="spreadValue" styleClass="stat-value" text="SPREAD  N/A"/>
+</fx:root>

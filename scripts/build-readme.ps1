@@ -1,11 +1,10 @@
-# Builds readme.docx and readme.pdf from docs\readme-content.txt using Word.
+# Builds readme.pdf from docs\readme-content.txt using Word.
 #
 # The content file is plain UTF-8 with a one-letter tag at the start of each line:
 #   T = title, S = subtitle, H = heading, P = paragraph, B = bullet,
 #   N = numbered step, L = link placeholder, F = formula
 #
-# Keeping the words in their own file means the Hebrew never has to survive a trip
-# through a PowerShell string literal.
+# Compact layout: target is two to three pages.
 
 $ErrorActionPreference = 'Stop'
 
@@ -18,15 +17,9 @@ $wdAlignCenter = 1
 $wdReadingOrderRtl = 0
 $wdFormatPDF = 17
 $wdStory = 6
-
-# Built-in styles are referred to by their numeric ids rather than by name, because the
-# installed copy of Word may well be localised and would not recognise "Title".
+$wdStatisticPages = 2
 $wdStyleNormal = -1
-$wdStyleHeading1 = -2
-$wdStyleTitle = -63
-$wdStyleSubtitle = -75
-$wdStyleListParagraph = -180
-$wdStyleIntenseQuote = -182
+$wdLineSpaceExactly = 4
 
 Remove-Item $pdfPath -Force -ErrorAction SilentlyContinue
 
@@ -38,6 +31,10 @@ $word.DisplayAlerts = 0
 
 try {
     $document = $word.Documents.Add()
+    $document.PageSetup.TopMargin = 42
+    $document.PageSetup.BottomMargin = 42
+    $document.PageSetup.RightMargin = 50
+    $document.PageSetup.LeftMargin = 50
     $selection = $word.Selection
 
     foreach ($line in $lines) {
@@ -46,57 +43,74 @@ try {
         $tag = $line.Substring(0, 1)
         $text = $line.Substring(2)
 
+        $selection.Style = $wdStyleNormal
+        $selection.Font.Bold = $false
+        $selection.Font.Name = 'David'
+        $selection.Font.Size = 11
+        $selection.ParagraphFormat.SpaceBefore = 0
+        $selection.ParagraphFormat.SpaceAfter = 4
+        $selection.ParagraphFormat.LineSpacingRule = $wdLineSpaceExactly
+        $selection.ParagraphFormat.LineSpacing = 14
+        $selection.ParagraphFormat.Alignment = $wdAlignRight
+
         switch ($tag) {
+            'K' {
+                $selection.InsertBreak(7)
+                continue
+            }
             'T' {
-                $selection.Style = $wdStyleTitle
+                $selection.Font.Size = 18
+                $selection.Font.Bold = $true
                 $selection.ParagraphFormat.Alignment = $wdAlignCenter
+                $selection.ParagraphFormat.SpaceAfter = 2
             }
             'S' {
-                $selection.Style = $wdStyleSubtitle
+                $selection.Font.Size = 11
                 $selection.ParagraphFormat.Alignment = $wdAlignCenter
+                $selection.ParagraphFormat.SpaceAfter = 8
             }
             'H' {
-                $selection.Style = $wdStyleHeading1
-                $selection.ParagraphFormat.Alignment = $wdAlignRight
+                $selection.Font.Size = 13
+                $selection.Font.Bold = $true
+                $selection.ParagraphFormat.SpaceBefore = 8
+                $selection.ParagraphFormat.SpaceAfter = 3
             }
             'B' {
-                $selection.Style = $wdStyleListParagraph
-                $selection.ParagraphFormat.Alignment = $wdAlignRight
                 $text = [char]0x2022 + '  ' + $text
             }
             'N' {
-                $selection.Style = $wdStyleListParagraph
-                $selection.ParagraphFormat.Alignment = $wdAlignRight
+                $selection.ParagraphFormat.LeftIndent = 12
             }
             'L' {
-                $selection.Style = $wdStyleIntenseQuote
-                $selection.ParagraphFormat.Alignment = $wdAlignRight
+                $selection.Font.Name = 'Consolas'
+                $selection.Font.Size = 10
             }
             'F' {
-                $selection.Style = $wdStyleNormal
                 $selection.ParagraphFormat.Alignment = $wdAlignCenter
                 $selection.Font.Name = 'Consolas'
-            }
-            default {
-                $selection.Style = $wdStyleNormal
-                $selection.ParagraphFormat.Alignment = $wdAlignRight
             }
         }
 
         $selection.ParagraphFormat.ReadingOrder = $wdReadingOrderRtl
         $selection.TypeText($text)
         $selection.TypeParagraph()
-        $selection.Font.Name = ''
+        $selection.Font.Bold = $false
+        $selection.Font.Name = 'David'
+        $selection.Font.Size = 11
     }
 
-    # Word leaves one empty paragraph behind at the very end.
     $selection.EndKey($wdStory) | Out-Null
     $selection.TypeBackspace()
 
+    $pages = $document.ComputeStatistics($wdStatisticPages)
     $document.ExportAsFixedFormat([string]$pdfPath, $wdFormatPDF)
     $document.Close(0)
 
     Write-Output "readme.pdf  : $pdfPath"
+    Write-Output "page count  : $pages"
+    if ($pages -gt 3) {
+        throw "readme.pdf is $pages pages; the course limit is 3."
+    }
 }
 finally {
     $word.Quit()

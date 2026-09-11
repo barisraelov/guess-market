@@ -25,6 +25,18 @@ public enum CommissionType {
         return dto;
     }
 
+    public static CommissionType fromDto(CommissionTypeDTO value) {
+        if (value == null) {
+            return null;
+        }
+        for (CommissionType type : values()) {
+            if (type.dto == value) {
+                return type;
+            }
+        }
+        return null;
+    }
+
     /**
      * Resolves the value that appeared in the XML, ignoring case and surrounding blanks.
      *

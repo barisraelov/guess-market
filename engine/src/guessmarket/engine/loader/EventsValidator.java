@@ -2,17 +2,28 @@ package guessmarket.engine.loader;
 
 import guessmarket.engine.exception.CommissionOutOfRangeException;
 import guessmarket.engine.exception.DuplicateEventIdException;
+import guessmarket.engine.exception.DuplicateUserNameException;
 import guessmarket.engine.exception.InvalidEventDataException;
 import guessmarket.engine.exception.InvalidOptionsException;
-import guessmarket.engine.generated.Comision;
+import guessmarket.engine.exception.InvalidOrderBookDataException;
+import guessmarket.engine.exception.InvalidUserDataException;
+import guessmarket.engine.exception.MarketMakerCountException;
+import guessmarket.engine.exception.MarketMakerReferenceException;
+import guessmarket.engine.generated.Commission;
+import guessmarket.engine.generated.Event;
 import guessmarket.engine.generated.GMEvent;
 import guessmarket.engine.generated.GMLMSR;
 import guessmarket.engine.generated.GMMethod;
 import guessmarket.engine.generated.GMOptions;
+import guessmarket.engine.generated.GMOrderBook;
+import guessmarket.engine.generated.GMUser;
 import guessmarket.engine.generated.GuessMarket;
 import guessmarket.engine.model.CommissionType;
+import guessmarket.engine.model.Names;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -43,10 +54,12 @@ public class EventsValidator {
      */
     public void validate(GuessMarket guessMarket) {
         List<GMEvent> events = extractEvents(guessMarket);
+        List<GMUser> users = extractUsers(guessMarket);
         validateUniqueIds(events);
         for (GMEvent event : events) {
             validateEvent(event);
         }
+        validateUsers(users, events);
     }
 
     private List<GMEvent> extractEvents(GuessMarket guessMarket) {
@@ -58,6 +71,14 @@ public class EventsValidator {
             throw new InvalidEventDataException(filePath, "it does not define even a single event");
         }
         return events;
+    }
+
+    private List<GMUser> extractUsers(GuessMarket guessMarket) {
+        if (guessMarket.getGMUsers() == null || guessMarket.getGMUsers().getGMUser() == null
+                || guessMarket.getGMUsers().getGMUser().isEmpty()) {
+            throw new InvalidEventDataException(filePath, "it does not define even a single user");
+        }
+        return guessMarket.getGMUsers().getGMUser();
     }
 
     private void validateUniqueIds(List<GMEvent> events) {
@@ -89,9 +110,9 @@ public class EventsValidator {
     }
 
     private void validateCommission(GMEvent event, int id, String nameForMessages) {
-        Comision commission = event.getComision();
+        Commission commission = event.getCommission();
         if (commission == null) {
-            throw new InvalidEventDataException(filePath, id, nameForMessages, "it has no comision element");
+            throw new InvalidEventDataException(filePath, id, nameForMessages, "it has no commission element");
         }
         if (commission.getValue() < MIN_COMMISSION || commission.getValue() > MAX_COMMISSION) {
             throw new CommissionOutOfRangeException(filePath, id, nameForMessages, commission.getValue());
@@ -131,14 +152,87 @@ public class EventsValidator {
         if (method == null) {
             throw new InvalidEventDataException(filePath, id, nameForMessages, "it defines no trading method");
         }
+
         GMLMSR lmsr = method.getGMLMSR();
-        if (lmsr == null) {
+        GMOrderBook orderBook = method.getGMOrderBook();
+        if (lmsr == null && orderBook == null) {
             throw new InvalidEventDataException(filePath, id, nameForMessages,
-                    "it defines no GM-LMSR section - LMSR is the only trading method supported in this exercise");
+                    "it defines neither an LMSR section nor an order-book section");
         }
-        if (lmsr.getB() <= 0) {
+        if (lmsr != null && orderBook != null) {
+            throw new InvalidEventDataException(filePath, id, nameForMessages,
+                    "it defines both an LMSR section and an order-book section");
+        }
+        if (lmsr != null && lmsr.getB() <= 0) {
             throw new InvalidEventDataException(filePath, id, nameForMessages,
                     "its liquidity value b is " + lmsr.getB() + ", but it must be a positive whole number");
+        }
+        if (orderBook != null) {
+            validateOrderBook(orderBook, id, nameForMessages);
+        }
+    }
+
+    private void validateOrderBook(GMOrderBook orderBook, int id, String nameForMessages) {
+        if (orderBook.getInitial() < 0) {
+            throw new InvalidOrderBookDataException(filePath, id, nameForMessages,
+                    "its initial investment is " + orderBook.getInitial()
+                            + ", but it must be zero or a positive whole number");
+        }
+        if (orderBook.getD() <= 0) {
+            throw new InvalidOrderBookDataException(filePath, id, nameForMessages,
+                    "its base value d is " + orderBook.getD() + ", but it must be a positive whole number");
+        }
+        String allowMint = XmlFieldReader.trimmed(orderBook.getAllowMint());
+        if (!"true".equalsIgnoreCase(allowMint) && !"false".equalsIgnoreCase(allowMint)) {
+            throw new InvalidOrderBookDataException(filePath, id, nameForMessages,
+                    "its allow-mint value \"" + allowMint + "\" is not recognised");
+        }
+    }
+
+    private void validateUsers(List<GMUser> users, List<GMEvent> events) {
+        Map<String, String> displayNameByKey = new LinkedHashMap<>();
+        Map<Integer, String> eventNameById = new HashMap<>();
+        for (GMEvent event : events) {
+            eventNameById.put(event.getId(), XmlFieldReader.nameForMessages(event));
+        }
+        Map<Integer, List<String>> marketMakersByEventId = new HashMap<>();
+        for (GMEvent event : events) {
+            marketMakersByEventId.put(event.getId(), new ArrayList<>());
+        }
+
+        for (GMUser user : users) {
+            String displayName = Names.display(user.getName());
+            String key = Names.key(user.getName());
+            if (key.isEmpty()) {
+                throw new InvalidUserDataException(filePath, "<unnamed>", "the name is empty");
+            }
+            String previous = displayNameByKey.put(key, displayName);
+            if (previous != null) {
+                throw new DuplicateUserNameException(filePath, previous, displayName);
+            }
+            if (user.getInitialCash() <= 0) {
+                throw new InvalidUserDataException(filePath, displayName,
+                        "the opening cash balance is " + user.getInitialCash()
+                                + ", but it must be a positive whole number");
+            }
+            if (user.getGMMarketMaker() == null) {
+                continue;
+            }
+            for (Event reference : user.getGMMarketMaker().getEvent()) {
+                int eventId = reference.getId();
+                if (!eventNameById.containsKey(eventId)) {
+                    throw new MarketMakerReferenceException(filePath, displayName, eventId);
+                }
+                marketMakersByEventId.get(eventId).add(displayName);
+            }
+        }
+
+        for (GMEvent event : events) {
+            List<String> makers = marketMakersByEventId.get(event.getId());
+            if (makers.size() != 1) {
+                throw new MarketMakerCountException(filePath, event.getId(),
+                        XmlFieldReader.nameForMessages(event), makers);
+            }
         }
     }
 }

@@ -1,6 +1,5 @@
 Manifest-Version: 1.0
-Main-Class: guessmarket.ui.console.GuessMarketConsoleApp
-Class-Path: guess-market-engine.jar guess-market-dto.jar jakarta.xml.bind-api.jar jaxb-core.jar jaxb-impl.jar jakarta.activation-api.jar angus-activation.jar
-Implementation-Title: Guess Market Console UI
-Implementation-Version: 1.0
-
+Main-Class: guessmarket.ui.fx.GuessMarketFxMain
+Class-Path: guess-market-engine.jar guess-market-dto.jar lib/jaxb/jakarta.xml.bind-api.jar lib/jaxb/jaxb-core.jar lib/jaxb/jaxb-impl.jar lib/jaxb/jakarta.activation-api.jar lib/jaxb/angus-activation.jar
+Implementation-Title: Guess Market JavaFX UI
+Implementation-Version: 2.0

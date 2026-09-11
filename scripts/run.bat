@@ -2,12 +2,12 @@
 setlocal
 
 rem ---------------------------------------------------------------------------
-rem  Guess Market - Console Application
+rem  Guess Market - JavaFX Application (exercise 2)
 rem
 rem  Double-click this file, or run it from a command prompt. It works from any
-rem  folder: the jars are looked up next to the script, not next to the caller.
+rem  folder: jars and native libraries are resolved next to the script.
 rem
-rem  Requires Java 25 on the PATH.
+rem  Requires Java 25 on the PATH. JavaFX and JAXB ship inside this folder.
 rem ---------------------------------------------------------------------------
 
 cd /d "%~dp0"
@@ -33,7 +33,26 @@ if not "%MAJOR%"=="25" (
     echo.
 )
 
-java -jar "%~dp0guess-market-ui.jar"
+if not exist "%~dp0guess-market-ui.jar" (
+    echo.
+    echo  guess-market-ui.jar was not found next to run.bat.
+    echo.
+    pause
+    exit /b 1
+)
+
+if not exist "%~dp0lib\javafx\lib\javafx.controls.jar" (
+    echo.
+    echo  JavaFX libraries were not found at lib\javafx\lib.
+    echo  Extract the full ZIP contents, including the lib folder.
+    echo.
+    pause
+    exit /b 1
+)
+
+set "PATH=%~dp0lib\javafx\bin;%PATH%"
+
+java --module-path "%~dp0lib\javafx\lib" --add-modules javafx.controls,javafx.fxml -Djava.library.path="%~dp0lib\javafx\bin" -jar "%~dp0guess-market-ui.jar"
 set "EXIT_CODE=%ERRORLEVEL%"
 
 if not "%EXIT_CODE%"=="0" (

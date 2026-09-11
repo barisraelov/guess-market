@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.FlowPane?>
+<?import javafx.scene.layout.VBox?>
+<fx:root type="javafx.scene.layout.VBox" spacing="8" xmlns:fx="http://javafx.com/fxml">
+    <Label text="Place an order" styleClass="section-title"/>
+    <Label fx:id="formHint" styleClass="subtle-label"/>
+    <FlowPane hgap="8" vgap="6">
+        <Label text="Option"/>
+        <ComboBox fx:id="orderOptionBox" prefWidth="160"/>
+        <Label text="Side"/>
+        <ComboBox fx:id="orderSideBox" prefWidth="90"/>
+        <Label text="Quantity"/>
+        <TextField fx:id="orderQuantityField" prefWidth="80" promptText="10"/>
+        <Label text="Price"/>
+        <TextField fx:id="orderPriceField" prefWidth="80" promptText="0.50"/>
+        <Button fx:id="placeButton" text="Place order" styleClass="action-button"/>
+    </FlowPane>
+    <Label text="Your resting orders" styleClass="subtle-label"/>
+    <TableView fx:id="ownOrdersTable" prefHeight="110">
+        <columns>
+            <TableColumn fx:id="ownIdColumn" text="Id" prefWidth="50"/>
+            <TableColumn fx:id="ownOptionColumn" text="Option" prefWidth="90"/>
+            <TableColumn fx:id="ownSideColumn" text="Side" prefWidth="70"/>
+            <TableColumn fx:id="ownQtyColumn" text="Remaining" prefWidth="90"/>
+            <TableColumn fx:id="ownPriceColumn" text="Price" prefWidth="80"/>
+        </columns>
+        <placeholder>
+            <Label text="No resting orders"/>
+        </placeholder>
+    </TableView>
+    <Button fx:id="cancelButton" text="Cancel selected order"/>
+</fx:root>

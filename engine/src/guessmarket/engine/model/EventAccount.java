@@ -1,61 +1,64 @@
 package guessmarket.engine.model;
 
+import guessmarket.engine.money.Cents;
+
+import java.io.Serial;
 import java.io.Serializable;
 
 /**
- * The money held by a single event (its "contract" account).
+ * The money held by a single event - its "contract" account - in whole cents.
  *
- * <p>The account opens holding the subsidy the market maker injected in order to run the
- * event. Purchases and commissions flow in, and the winners' payout flows out when the
- * event is decided. Per the clarification published for this exercise the account is
- * deliberately <em>not</em> emptied on close: whatever is left over is exactly what the
- * market maker gets back, which is why {@link #getMarketMakerNetResult()} is meaningful
- * both during and after the event.</p>
+ * <p>What flows in: the market maker's opening funding, LMSR purchase payments, and the
+ * combined payment of two users who mint a new pair of shares between them. What does not
+ * flow in: commission, which now goes straight to the market maker's own account, and the
+ * proceeds of a resale, which go to the seller.</p>
+ *
+ * <p>What flows out: the payout to the holders of the winning option, and finally whatever
+ * is left over, which returns to the market maker. The account therefore always ends at
+ * exactly zero, and that is checked as an invariant.</p>
  */
 public class EventAccount implements Serializable {
 
+    @Serial
     private static final long serialVersionUID = 1L;
 
-    private final double initialSubsidy;
-    private double balance;
-    private double totalCommissionCollected;
+    private long balanceCents;
+    private long fundedByMarketMakerCents;
+    private long commissionCollectedCents;
 
-    public EventAccount(double initialSubsidy) {
-        this.initialSubsidy = initialSubsidy;
-        this.balance = initialSubsidy;
-        this.totalCommissionCollected = 0.0;
+    public long getBalanceCents() {
+        return balanceCents;
     }
 
-    public double getInitialSubsidy() {
-        return initialSubsidy;
-    }
-
-    public double getBalance() {
-        return balance;
-    }
-
-    public double getTotalCommissionCollected() {
-        return totalCommissionCollected;
+    /** Everything the market maker has put into this event in order to run it. */
+    public long getFundedByMarketMakerCents() {
+        return fundedByMarketMakerCents;
     }
 
     /**
-     * How the event has treated the market maker so far: positive means the subsidy has
-     * been more than recovered, negative means it is still out of pocket by that amount.
+     * Total commission this event has actually generated so far.
+     *
+     * <p>The money itself sits in the market maker's account rather than here; this is the
+     * running total the event screen has to display.</p>
      */
-    public double getMarketMakerNetResult() {
-        return balance - initialSubsidy;
+    public long getCommissionCollectedCents() {
+        return commissionCollectedCents;
     }
 
-    void depositTradePayment(double amount) {
-        balance += amount;
+    void fund(long amountCents) {
+        balanceCents = Cents.plus(balanceCents, amountCents);
+        fundedByMarketMakerCents = Cents.plus(fundedByMarketMakerCents, amountCents);
     }
 
-    void depositCommission(double amount) {
-        balance += amount;
-        totalCommissionCollected += amount;
+    void deposit(long amountCents) {
+        balanceCents = Cents.plus(balanceCents, amountCents);
     }
 
-    void withdrawPayout(double amount) {
-        balance -= amount;
+    void withdraw(long amountCents) {
+        balanceCents = Cents.minus(balanceCents, amountCents);
+    }
+
+    void noteCommission(long amountCents) {
+        commissionCollectedCents = Cents.plus(commissionCollectedCents, amountCents);
     }
 }

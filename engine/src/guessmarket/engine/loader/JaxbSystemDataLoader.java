@@ -4,9 +4,17 @@ import guessmarket.engine.exception.InvalidFileExtensionException;
 import guessmarket.engine.exception.XmlFileNotFoundException;
 import guessmarket.engine.exception.XmlParseException;
 import guessmarket.engine.generated.GMEvent;
+import guessmarket.engine.generated.GMOrderBook;
+import guessmarket.engine.generated.GMUser;
 import guessmarket.engine.generated.GuessMarket;
 import guessmarket.engine.model.CommissionType;
 import guessmarket.engine.model.GuessEvent;
+import guessmarket.engine.model.GuessMarketSystem;
+import guessmarket.engine.model.LmsrEvent;
+import guessmarket.engine.model.OrderBookEvent;
+import guessmarket.engine.model.User;
+import guessmarket.engine.model.UserRegistry;
+import guessmarket.engine.money.Cents;
 import guessmarket.engine.pricing.LmsrPricingEngine;
 import jakarta.xml.bind.JAXBContext;
 import jakarta.xml.bind.JAXBException;
@@ -16,13 +24,15 @@ import java.io.File;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Loads system details files using JAXB.
  *
  * <p>The work happens in four steps - check the path, parse, validate, convert - and the
- * events are only built once every check has passed, so a caller that catches the failure
+ * system is only built once every check has passed, so a caller that catches the failure
  * is guaranteed that nothing was half-loaded.</p>
  */
 public class JaxbSystemDataLoader implements SystemDataLoader {
@@ -30,12 +40,12 @@ public class JaxbSystemDataLoader implements SystemDataLoader {
     private static final String XML_EXTENSION = ".xml";
 
     @Override
-    public List<GuessEvent> load(String filePath) {
+    public GuessMarketSystem load(String filePath) {
         String path = filePath == null ? "" : filePath.trim();
         File file = verifyReadableXmlFile(path);
         GuessMarket parsed = parse(file, path);
         new EventsValidator(path).validate(parsed);
-        return convert(parsed);
+        return convert(path, parsed);
     }
 
     private File verifyReadableXmlFile(String path) {
@@ -84,12 +94,26 @@ public class JaxbSystemDataLoader implements SystemDataLoader {
         return message == null || message.isEmpty() ? deepest.getClass().getSimpleName() : message;
     }
 
-    private List<GuessEvent> convert(GuessMarket parsed) {
+    private GuessMarketSystem convert(String path, GuessMarket parsed) {
         List<GuessEvent> events = new ArrayList<>();
         for (GMEvent raw : parsed.getGMEvents().getGMEvent()) {
             events.add(convertEvent(raw));
         }
-        return events;
+
+        UserRegistry users = new UserRegistry();
+        Map<Integer, String> marketMakerByEventId = new LinkedHashMap<>();
+        for (GMUser rawUser : parsed.getGMUsers().getGMUser()) {
+            User user = new User(rawUser.getName(), Cents.fromWholeUnits(rawUser.getInitialCash()));
+            users.add(user);
+            if (rawUser.getGMMarketMaker() == null) {
+                continue;
+            }
+            for (guessmarket.engine.generated.Event reference : rawUser.getGMMarketMaker().getEvent()) {
+                marketMakerByEventId.put(reference.getId(), user.getName());
+            }
+        }
+
+        return new GuessMarketSystem(path, events, users, marketMakerByEventId);
     }
 
     private GuessEvent convertEvent(GMEvent raw) {
@@ -98,13 +122,20 @@ public class JaxbSystemDataLoader implements SystemDataLoader {
             optionNames.add(XmlFieldReader.trimmed(optionName));
         }
 
-        return new GuessEvent(
-                raw.getId(),
-                XmlFieldReader.eventName(raw),
-                XmlFieldReader.trimmed(raw.getDescription()),
-                raw.getComision().getValue(),
-                CommissionType.fromXmlValue(raw.getComision().getType()),
-                optionNames,
-                new LmsrPricingEngine(raw.getGMMethod().getGMLMSR().getB()));
+        CommissionType commissionType = CommissionType.fromXmlValue(raw.getCommission().getType());
+        int commissionPercent = raw.getCommission().getValue();
+        int id = raw.getId();
+        String name = XmlFieldReader.eventName(raw);
+        String description = XmlFieldReader.trimmed(raw.getDescription());
+
+        if (raw.getGMMethod().getGMLMSR() != null) {
+            return new LmsrEvent(id, name, description, commissionPercent, commissionType, optionNames,
+                    new LmsrPricingEngine(raw.getGMMethod().getGMLMSR().getB()));
+        }
+
+        GMOrderBook orderBook = raw.getGMMethod().getGMOrderBook();
+        boolean mintingAllowed = Boolean.parseBoolean(XmlFieldReader.trimmed(orderBook.getAllowMint()));
+        return new OrderBookEvent(id, name, description, commissionPercent, commissionType, optionNames,
+                orderBook.getInitial(), orderBook.getD(), mintingAllowed);
     }
 }

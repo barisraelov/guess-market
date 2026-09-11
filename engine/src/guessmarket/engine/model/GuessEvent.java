@@ -1,25 +1,42 @@
 package guessmarket.engine.model;
 
-import guessmarket.engine.exception.EventClosedException;
-import guessmarket.engine.exception.InvalidQuantityException;
+import guessmarket.engine.exception.EventNotTradeableException;
+import guessmarket.engine.exception.EventStatusTransitionException;
+import guessmarket.engine.exception.InsufficientFundsException;
 import guessmarket.engine.exception.InvalidSelectionException;
-import guessmarket.engine.pricing.PricingEngine;
+import guessmarket.engine.exception.NotMarketMakerException;
+import guessmarket.engine.exception.UserBlockedException;
+import guessmarket.engine.money.Cents;
 
+import java.io.Serial;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
- * A single tradeable event. It owns its options, its money and its history, and it is the
- * only place where any of them are allowed to change.
+ * A single tradeable event: its options, its money, its participants and its lifecycle.
+ *
+ * <p>Everything that changes state lives in this package, and every mutator here is package
+ * private. That is deliberate. Moving money is never a one-sided operation - a purchase
+ * debits a buyer, credits a seller or an event account, and pays a commission to a market
+ * maker - so if the pieces could be moved individually from outside, a caller could leave
+ * the books unbalanced. The service layer above decides <em>whether</em> something may
+ * happen; only the model gets to carry it out.</p>
+ *
+ * <p>What the two mechanisms share is gathered here: the lifecycle, the participants, the
+ * commission rules and settlement. What differs - how opening is funded and how shares come
+ * into being - is left to the subclasses.</p>
  */
-public class GuessEvent implements Serializable {
+public abstract class GuessEvent implements Serializable {
 
+    @Serial
     private static final long serialVersionUID = 1L;
 
-    /** Every share of the winning option is redeemed for one dollar. */
-    public static final double PAYOUT_PER_WINNING_SHARE = 1.0;
+    /** No single order may be larger than this, so that price times quantity cannot overflow. */
+    public static final long MAX_ORDER_QUANTITY = 1_000_000_000L;
 
     private final int id;
     private final String name;
@@ -27,35 +44,57 @@ public class GuessEvent implements Serializable {
     private final int commissionPercent;
     private final CommissionType commissionType;
     private final List<EventOption> options;
-    private final PricingEngine pricingEngine;
     private final EventAccount account;
-    private final List<TradeRecord> trades;
+    private final Map<String, EventParticipation> participations;
+
+    private final List<TradeRecord> history;
 
     private EventStatus status;
     private int winningOptionIndex;
+    private String marketMakerName;
+    private String marketMakerKey;
 
-    public GuessEvent(int id,
-                      String name,
-                      String description,
-                      int commissionPercent,
-                      CommissionType commissionType,
-                      List<String> optionNames,
-                      PricingEngine pricingEngine) {
+    protected GuessEvent(int id,
+                         String name,
+                         String description,
+                         int commissionPercent,
+                         CommissionType commissionType,
+                         List<String> optionNames) {
         this.id = id;
         this.name = name;
         this.description = description;
         this.commissionPercent = commissionPercent;
         this.commissionType = commissionType;
-        this.pricingEngine = pricingEngine;
         this.options = new ArrayList<>();
         for (String optionName : optionNames) {
             this.options.add(new EventOption(optionName));
         }
-        this.trades = new ArrayList<>();
-        this.status = EventStatus.ACTIVE;
+        this.account = new EventAccount();
+        this.participations = new LinkedHashMap<>();
+        this.history = new ArrayList<>();
+        this.status = EventStatus.NOT_STARTED;
         this.winningOptionIndex = -1;
-        this.account = new EventAccount(pricingEngine.initialSubsidy());
     }
+
+    public abstract EventKind getKind();
+
+    /** What one share of the winning option is redeemed for. */
+    public abstract long getPayoutPerWinningShareCents();
+
+    /** What the market maker has to pay in order to open this event. */
+    public abstract long getOpeningCostCents();
+
+    /**
+     * Puts the market maker's money into the event account and grants him whatever the
+     * mechanism gives him in return. Called only after the payment has been approved.
+     */
+    abstract OpenOutcome fund(User marketMaker, EventParticipation marketMakerParticipation);
+
+    /** Tears up every resting order, if this mechanism has any. */
+    abstract List<Order> cancelAllRestingOrders();
+
+    /** Tears up every resting order belonging to one user. */
+    abstract List<Order> cancelRestingOrdersOf(String userKey);
 
     public int getId() {
         return id;
@@ -81,6 +120,10 @@ public class GuessEvent implements Serializable {
         return Collections.unmodifiableList(options);
     }
 
+    public int getOptionCount() {
+        return options.size();
+    }
+
     public EventAccount getAccount() {
         return account;
     }
@@ -93,98 +136,270 @@ public class GuessEvent implements Serializable {
         return status == EventStatus.ACTIVE;
     }
 
-    /** The winning option, or {@code null} while the event is still active. */
+    public boolean isClosed() {
+        return status == EventStatus.CLOSED;
+    }
+
+    public String getMarketMakerName() {
+        return marketMakerName;
+    }
+
+    public String getMarketMakerKey() {
+        return marketMakerKey;
+    }
+
+    /** The winning option, or {@code null} until the event has been decided. */
     public EventOption getWinningOption() {
         return winningOptionIndex < 0 ? null : options.get(winningOptionIndex);
     }
 
-    /** The trade history, most recent trade first. */
+    public int getWinningOptionIndex() {
+        return winningOptionIndex;
+    }
+
+    /**
+     * Everyone taking part in this event, in the order they first acted.
+     *
+     * <p>A user is in here from the moment of his first action, which per the specification
+     * includes submitting an order that never executed, and he stays in even if he later
+     * holds nothing.</p>
+     */
+    public List<EventParticipation> getParticipations() {
+        return Collections.unmodifiableList(new ArrayList<>(participations.values()));
+    }
+
+    /** Event-level history, most recent first, as the event screen displays it. */
     public List<TradeRecord> getTradesLatestFirst() {
-        List<TradeRecord> reversed = new ArrayList<>(trades);
+        List<TradeRecord> reversed = new ArrayList<>(history);
         Collections.reverse(reversed);
         return Collections.unmodifiableList(reversed);
     }
 
-    public double[] getOptionValues() {
-        return pricingEngine.optionValues(currentQuantities());
+    public List<TradeRecord> getTrades() {
+        return Collections.unmodifiableList(history);
+    }
+
+    public EventParticipation findParticipation(String userName) {
+        return participations.get(Names.key(userName));
+    }
+
+    public boolean hasParticipant(String userName) {
+        return participations.containsKey(Names.key(userName));
+    }
+
+    /** Total shares of one option currently held across every participant. */
+    public long getSharesHeld(int optionIndex) {
+        long total = 0L;
+        for (EventParticipation participation : participations.values()) {
+            total = Cents.plus(total, participation.getHolding(optionIndex).getShares());
+        }
+        return total;
+    }
+
+    /* ------------------------------------------------------------------ lifecycle */
+
+    /**
+     * Starts trading, at the market maker's expense.
+     *
+     * @throws NotMarketMakerException          if somebody else asks
+     * @throws EventStatusTransitionException   if it is already running or already decided
+     * @throws InsufficientFundsException       if the market maker cannot afford it
+     */
+    public OpenOutcome open(User actor) {
+        requireMarketMaker(actor, "open");
+        requireNotBlocked(actor);
+        if (status != EventStatus.NOT_STARTED) {
+            throw new EventStatusTransitionException(id, name, status, "opened");
+        }
+
+        long cost = getOpeningCostCents();
+        if (cost > actor.getCashCents()) {
+            throw new InsufficientFundsException(actor.getName(), cost, actor.getCashCents(),
+                    "open event " + id + " (\"" + name + "\")");
+        }
+
+        EventParticipation participation = participationFor(actor);
+        OpenOutcome outcome = fund(actor, participation);
+        status = EventStatus.ACTIVE;
+        return outcome;
     }
 
     /**
-     * Buys shares of one option on behalf of the single participant of this exercise.
+     * Decides the event and settles it.
      *
-     * @param optionNumber the 1-based option the user picked
-     * @param quantity     how many shares to buy
-     */
-    public PurchaseOutcome buy(int optionNumber, long quantity) {
-        requireActive();
-        int optionIndex = toOptionIndex(optionNumber);
-        if (quantity <= 0) {
-            throw new InvalidQuantityException(quantity, "the amount of shares must be a positive whole number");
-        }
-
-        double sharesCost = pricingEngine.costOfPurchase(currentQuantities(), optionIndex, quantity);
-        double commission = commissionType == CommissionType.ON_PURCHASE
-                ? sharesCost * commissionPercent / 100.0
-                : 0.0;
-
-        EventOption option = options.get(optionIndex);
-        option.addShares(quantity);
-        account.depositTradePayment(sharesCost);
-        if (commission > 0.0) {
-            account.depositCommission(commission);
-        }
-        trades.add(new TradeRecord(trades.size() + 1, option.getName(), quantity, sharesCost, commission));
-
-        return new PurchaseOutcome(option.getName(), quantity, sharesCost, commission);
-    }
-
-    /**
-     * Decides the event in favour of one option and settles it: the closing commission is
-     * taken where relevant and the winners are paid out of the event account.
+     * <p>Every holder of the winning option is paid the base value per share, less the
+     * closing commission where the event charges one, and that commission goes to the market
+     * maker. Whatever is then left in the account goes back to the market maker as well, so
+     * the account finishes empty. Resting orders are torn up, and holdings are redeemed.</p>
      *
-     * @param optionNumber the 1-based winning option
+     * @param winningOptionNumber the 1-based winning option
      */
-    public CloseOutcome close(int optionNumber) {
-        requireActive();
-        int optionIndex = toOptionIndex(optionNumber);
-        EventOption winner = options.get(optionIndex);
-
-        double grossPayout = winner.getSharesBought() * PAYOUT_PER_WINNING_SHARE;
-        double closingCommission = commissionType == CommissionType.ON_CLOSE
-                ? grossPayout * commissionPercent / 100.0
-                : 0.0;
-
-        // The full value of the winning shares leaves the account and the closing
-        // commission comes straight back into it, so the winners keep the difference.
-        account.withdrawPayout(grossPayout);
-        if (closingCommission > 0.0) {
-            account.depositCommission(closingCommission);
+    public CloseOutcome close(User actor, int winningOptionNumber, UserRegistry users) {
+        requireMarketMaker(actor, "close");
+        requireNotBlocked(actor);
+        if (status != EventStatus.ACTIVE) {
+            throw new EventStatusTransitionException(id, name, status, "closed");
         }
 
-        winningOptionIndex = optionIndex;
+        int winnerIndex = toOptionIndex(winningOptionNumber);
+        EventOption winner = options.get(winnerIndex);
+        long payoutPerShare = getPayoutPerWinningShareCents();
+        User marketMaker = users.require(marketMakerKey);
+        EventParticipation marketMakerParticipation = participationFor(marketMaker);
+
+        List<SettlementLine> lines = new ArrayList<>();
+        long grossPayout = 0L;
+        long totalCommission = 0L;
+
+        for (EventParticipation participation : participations.values()) {
+            long winningShares = participation.getHolding(winnerIndex).getShares();
+            if (winningShares <= 0L) {
+                continue;
+            }
+
+            long gross = Cents.times(payoutPerShare, winningShares);
+            long commission = commissionType == CommissionType.ON_CLOSE
+                    ? Cents.percentOf(gross, commissionPercent)
+                    : 0L;
+            long net = Cents.minus(gross, commission);
+
+            User holder = users.require(participation.getUserKey());
+            account.withdraw(gross);
+            holder.credit(net, "Payout for " + winningShares + " winning share(s) of \"" + winner.getName()
+                    + "\" in event " + id);
+            participation.received(net);
+            if (commission > 0L) {
+                participation.addCommission(winnerIndex, commission);
+            }
+            participation.record(TradeKind.SETTLEMENT, winner.getName(), winnerIndex, false,
+                    winningShares, net, commission, payoutPerShare, null);
+            recordHistory(TradeKind.SETTLEMENT, winner.getName(), winnerIndex, false,
+                    winningShares, net, commission, payoutPerShare, null);
+
+            if (commission > 0L) {
+                marketMaker.credit(commission, "On-close commission from \"" + holder.getName()
+                        + "\" in event " + id);
+                marketMakerParticipation.received(commission);
+                account.noteCommission(commission);
+            }
+
+            grossPayout = Cents.plus(grossPayout, gross);
+            totalCommission = Cents.plus(totalCommission, commission);
+            lines.add(new SettlementLine(holder.getName(), winningShares, gross, commission, net));
+        }
+
+        long leftover = account.getBalanceCents();
+        if (leftover < 0L) {
+            throw new IllegalStateException("event " + id + " paid out more than it held, which should be"
+                    + " impossible; the account stands at " + leftover + " cents");
+        }
+        if (leftover > 0L) {
+            account.withdraw(leftover);
+            marketMaker.credit(leftover, "Unspent balance of event " + id + " returned to its market maker");
+            marketMakerParticipation.received(leftover);
+        }
+
+        int cancelledOrders = cancelAllRestingOrders().size();
+        for (EventParticipation participation : participations.values()) {
+            participation.settleHoldings();
+        }
+
+        winningOptionIndex = winnerIndex;
         status = EventStatus.CLOSED;
 
-        return new CloseOutcome(winner.getName(), winner.getSharesBought(), grossPayout, closingCommission);
+        return new CloseOutcome(id, name, winner.getName(), winner.getSharesBought(), grossPayout,
+                totalCommission, leftover, cancelledOrders, lines);
     }
 
-    private void requireActive() {
-        if (!isActive()) {
-            throw new EventClosedException(id, name, getWinningOption().getName());
+    /* ------------------------------------------------------------------ shared helpers */
+
+    /**
+     * The participation record for this user, created if this is his first action here.
+     */
+    EventParticipation participationFor(User user) {
+        return participations.computeIfAbsent(user.getKey(),
+                key -> new EventParticipation(user.getName(), options.size()));
+    }
+
+    TradeRecord recordHistory(TradeKind kind,
+                              String optionName,
+                              int optionIndex,
+                              boolean buy,
+                              long quantity,
+                              long amountCents,
+                              long commissionCents,
+                              Long pricePerShareCents,
+                              String counterpartyName) {
+        TradeRecord record = new TradeRecord(history.size() + 1, kind, optionName, optionIndex, buy,
+                quantity, amountCents, commissionCents, pricePerShareCents, counterpartyName);
+        history.add(record);
+        return record;
+    }
+
+    /**
+     * Takes the on-purchase commission from a buyer and pays it to the market maker.
+     *
+     * @return the commission charged, which is zero on an on-close event
+     */
+    long chargePurchaseCommission(User buyer,
+                                  EventParticipation buyerParticipation,
+                                  long baseAmountCents,
+                                  UserRegistry users,
+                                  String what) {
+        if (commissionType != CommissionType.ON_PURCHASE) {
+            return 0L;
+        }
+        long commission = Cents.percentOf(baseAmountCents, commissionPercent);
+        if (commission == 0L) {
+            return 0L;
+        }
+
+        buyer.debit(commission, "On-purchase commission on " + what + " in event " + id);
+        buyerParticipation.paid(commission);
+
+        User marketMaker = users.require(marketMakerKey);
+        marketMaker.credit(commission, "On-purchase commission from \"" + buyer.getName() + "\" in event " + id);
+        participationFor(marketMaker).received(commission);
+        account.noteCommission(commission);
+        return commission;
+    }
+
+    void addSharesToOption(int optionIndex, long quantity) {
+        options.get(optionIndex).addShares(quantity);
+    }
+
+    void setMarketMaker(String marketMakerName) {
+        this.marketMakerName = Names.display(marketMakerName);
+        this.marketMakerKey = Names.key(marketMakerName);
+    }
+
+    void requireTradeable() {
+        if (status != EventStatus.ACTIVE) {
+            throw new EventNotTradeableException(id, name, status);
         }
     }
 
-    private int toOptionIndex(int optionNumber) {
+    void requireNotBlocked(User user) {
+        if (user.isBlocked()) {
+            throw new UserBlockedException(user.getName(), user.getCashCents());
+        }
+    }
+
+    private void requireMarketMaker(User actor, String action) {
+        if (!actor.getKey().equals(marketMakerKey)) {
+            throw new NotMarketMakerException(actor.getName(), id, name, marketMakerName, action);
+        }
+    }
+
+    /** Turns the 1-based option number a caller supplies into an index. */
+    public int toOptionIndex(int optionNumber) {
         if (optionNumber < 1 || optionNumber > options.size()) {
             throw new InvalidSelectionException("option", optionNumber, options.size());
         }
         return optionNumber - 1;
     }
 
-    private long[] currentQuantities() {
-        long[] quantities = new long[options.size()];
-        for (int i = 0; i < options.size(); i++) {
-            quantities[i] = options.get(i).getSharesBought();
-        }
-        return quantities;
+    public String getOptionName(int optionIndex) {
+        return options.get(optionIndex).getName();
     }
 }
