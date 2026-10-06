@@ -9,13 +9,16 @@ public final class CloseResultDTO implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
-    private final String winningOptionName;
-    private final long winningShares;
-    private final long grossPayoutCents;
-    private final long closingCommissionCents;
-    private final long leftoverReturnedCents;
-    private final int cancelledOrderCount;
-    private final EventDetailsDTO eventAfterClose;
+    private String winningOptionName;
+    private long winningShares;
+    private long grossPayoutCents;
+    private long closingCommissionCents;
+    private long leftoverReturnedCents;
+    private int cancelledOrderCount;
+    private EventDetailsDTO eventAfterClose;
+
+    public CloseResultDTO() {
+    }
 
     public CloseResultDTO(String winningOptionName,
                           long winningShares,

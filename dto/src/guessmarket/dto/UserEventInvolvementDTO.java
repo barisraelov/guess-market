@@ -1,8 +1,6 @@
 package guessmarket.dto;
 
 import java.io.Serializable;
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
 /**
@@ -12,16 +10,19 @@ public final class UserEventInvolvementDTO implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
-    private final int eventId;
-    private final String eventName;
-    private final EventKindDTO kind;
-    private final EventStatusDTO status;
-    private final boolean marketMaker;
-    private final List<HoldingDTO> holdings;
-    private final long totalCommissionPaidCents;
-    private final long netCashFlowCents;
-    private final List<TradeDTO> tradesLatestFirst;
-    private final String winningOptionName;
+    private int eventId;
+    private String eventName;
+    private EventKindDTO kind;
+    private EventStatusDTO status;
+    private boolean marketMaker;
+    private List<HoldingDTO> holdings;
+    private long totalCommissionPaidCents;
+    private long netCashFlowCents;
+    private List<TradeDTO> tradesLatestFirst;
+    private String winningOptionName;
+
+    public UserEventInvolvementDTO() {
+    }
 
     public UserEventInvolvementDTO(int eventId,
                                    String eventName,
@@ -38,10 +39,10 @@ public final class UserEventInvolvementDTO implements Serializable {
         this.kind = kind;
         this.status = status;
         this.marketMaker = marketMaker;
-        this.holdings = Collections.unmodifiableList(new ArrayList<>(holdings));
+        this.holdings = DtoLists.copy(holdings);
         this.totalCommissionPaidCents = totalCommissionPaidCents;
         this.netCashFlowCents = netCashFlowCents;
-        this.tradesLatestFirst = Collections.unmodifiableList(new ArrayList<>(tradesLatestFirst));
+        this.tradesLatestFirst = DtoLists.copy(tradesLatestFirst);
         this.winningOptionName = winningOptionName;
     }
 
@@ -66,7 +67,7 @@ public final class UserEventInvolvementDTO implements Serializable {
     }
 
     public List<HoldingDTO> getHoldings() {
-        return holdings;
+        return DtoLists.view(holdings);
     }
 
     public long getTotalCommissionPaidCents() {
@@ -84,7 +85,7 @@ public final class UserEventInvolvementDTO implements Serializable {
     }
 
     public List<TradeDTO> getTradesLatestFirst() {
-        return tradesLatestFirst;
+        return DtoLists.view(tradesLatestFirst);
     }
 
     public String getWinningOptionName() {

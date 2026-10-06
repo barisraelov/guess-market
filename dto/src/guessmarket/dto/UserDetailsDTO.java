@@ -1,8 +1,6 @@
 package guessmarket.dto;
 
 import java.io.Serializable;
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
 /**
@@ -13,16 +11,19 @@ public final class UserDetailsDTO implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
-    private final UserSummaryDTO summary;
-    private final List<AccountEntryDTO> ledger;
-    private final List<UserEventInvolvementDTO> involvements;
+    private UserSummaryDTO summary;
+    private List<AccountEntryDTO> ledger;
+    private List<UserEventInvolvementDTO> involvements;
+
+    public UserDetailsDTO() {
+    }
 
     public UserDetailsDTO(UserSummaryDTO summary,
                           List<AccountEntryDTO> ledger,
                           List<UserEventInvolvementDTO> involvements) {
         this.summary = summary;
-        this.ledger = Collections.unmodifiableList(new ArrayList<>(ledger));
-        this.involvements = Collections.unmodifiableList(new ArrayList<>(involvements));
+        this.ledger = DtoLists.copy(ledger);
+        this.involvements = DtoLists.copy(involvements);
     }
 
     public UserSummaryDTO getSummary() {
@@ -30,10 +31,10 @@ public final class UserDetailsDTO implements Serializable {
     }
 
     public List<AccountEntryDTO> getLedger() {
-        return ledger;
+        return DtoLists.view(ledger);
     }
 
     public List<UserEventInvolvementDTO> getInvolvements() {
-        return involvements;
+        return DtoLists.view(involvements);
     }
 }

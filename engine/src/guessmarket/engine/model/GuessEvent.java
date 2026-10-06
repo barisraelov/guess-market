@@ -242,61 +242,95 @@ public abstract class GuessEvent implements Serializable {
         }
 
         int winnerIndex = toOptionIndex(winningOptionNumber);
+        ClosePlan plan = planClose(winnerIndex, users);
+        return applyClose(plan, users);
+    }
+
+    private ClosePlan planClose(int winnerIndex, UserRegistry users) {
         EventOption winner = options.get(winnerIndex);
         long payoutPerShare = getPayoutPerWinningShareCents();
         User marketMaker = users.require(marketMakerKey);
-        EventParticipation marketMakerParticipation = participationFor(marketMaker);
+        MoneyPreview preview = new MoneyPreview(this);
+        preview.observe(marketMaker);
 
-        List<SettlementLine> lines = new ArrayList<>();
+        List<PlannedPayout> payouts = new ArrayList<>();
         long grossPayout = 0L;
         long totalCommission = 0L;
-
         for (EventParticipation participation : participations.values()) {
             long winningShares = participation.getHolding(winnerIndex).getShares();
             if (winningShares <= 0L) {
                 continue;
             }
-
+            User holder = users.require(participation.getUserKey());
+            preview.observe(holder);
             long gross = Cents.times(payoutPerShare, winningShares);
             long commission = commissionType == CommissionType.ON_CLOSE
                     ? Cents.percentOf(gross, commissionPercent)
                     : 0L;
             long net = Cents.minus(gross, commission);
-
-            User holder = users.require(participation.getUserKey());
-            account.withdraw(gross);
-            holder.credit(net, "Payout for " + winningShares + " winning share(s) of \"" + winner.getName()
-                    + "\" in event " + id);
-            participation.received(net);
+            preview.eventWithdraw(gross);
+            preview.credit(holder.getKey(), net);
+            preview.received(holder.getKey(), net);
             if (commission > 0L) {
-                participation.addCommission(winnerIndex, commission);
+                preview.addHoldingCommission(holder.getKey(), winnerIndex, commission);
+                preview.credit(marketMaker.getKey(), commission);
+                preview.received(marketMaker.getKey(), commission);
+                preview.noteCommission(commission);
             }
-            participation.record(TradeKind.SETTLEMENT, winner.getName(), winnerIndex, false,
-                    winningShares, net, commission, payoutPerShare, null);
-            recordHistory(TradeKind.SETTLEMENT, winner.getName(), winnerIndex, false,
-                    winningShares, net, commission, payoutPerShare, null);
-
-            if (commission > 0L) {
-                marketMaker.credit(commission, "On-close commission from \"" + holder.getName()
-                        + "\" in event " + id);
-                marketMakerParticipation.received(commission);
-                account.noteCommission(commission);
-            }
-
             grossPayout = Cents.plus(grossPayout, gross);
             totalCommission = Cents.plus(totalCommission, commission);
-            lines.add(new SettlementLine(holder.getName(), winningShares, gross, commission, net));
+            payouts.add(new PlannedPayout(holder.getKey(), holder.getName(), winningShares, gross,
+                    commission, net));
         }
 
-        long leftover = account.getBalanceCents();
+        long leftover = preview.eventBalance();
         if (leftover < 0L) {
             throw new IllegalStateException("event " + id + " paid out more than it held, which should be"
                     + " impossible; the account stands at " + leftover + " cents");
         }
         if (leftover > 0L) {
-            account.withdraw(leftover);
-            marketMaker.credit(leftover, "Unspent balance of event " + id + " returned to its market maker");
-            marketMakerParticipation.received(leftover);
+            preview.eventWithdraw(leftover);
+            preview.credit(marketMaker.getKey(), leftover);
+            preview.received(marketMaker.getKey(), leftover);
+        }
+        return new ClosePlan(winnerIndex, winner, payouts, grossPayout, totalCommission, leftover);
+    }
+
+    private CloseOutcome applyClose(ClosePlan plan, UserRegistry users) {
+        EventOption winner = plan.winner;
+        long payoutPerShare = getPayoutPerWinningShareCents();
+        User marketMaker = users.require(marketMakerKey);
+        EventParticipation marketMakerParticipation = participationFor(marketMaker);
+        List<SettlementLine> lines = new ArrayList<>();
+
+        for (PlannedPayout payout : plan.payouts) {
+            User holder = users.require(payout.userKey);
+            EventParticipation participation = participationFor(holder);
+            account.withdraw(payout.gross);
+            holder.credit(payout.net, "Payout for " + payout.winningShares + " winning share(s) of \""
+                    + winner.getName() + "\" in event " + id);
+            participation.received(payout.net);
+            if (payout.commission > 0L) {
+                participation.addCommission(plan.winnerIndex, payout.commission);
+            }
+            participation.record(TradeKind.SETTLEMENT, winner.getName(), plan.winnerIndex, false,
+                    payout.winningShares, payout.net, payout.commission, payoutPerShare, null);
+            recordHistory(TradeKind.SETTLEMENT, winner.getName(), plan.winnerIndex, false,
+                    payout.winningShares, payout.net, payout.commission, payoutPerShare, null);
+            if (payout.commission > 0L) {
+                marketMaker.credit(payout.commission, "On-close commission from \"" + holder.getName()
+                        + "\" in event " + id);
+                marketMakerParticipation.received(payout.commission);
+                account.noteCommission(payout.commission);
+            }
+            lines.add(new SettlementLine(payout.userName, payout.winningShares, payout.gross,
+                    payout.commission, payout.net));
+        }
+
+        if (plan.leftover > 0L) {
+            account.withdraw(plan.leftover);
+            marketMaker.credit(plan.leftover, "Unspent balance of event " + id + " returned to its market maker");
+            marketMakerParticipation.received(plan.leftover);
         }
 
         int cancelledOrders = cancelAllRestingOrders().size();
@@ -304,11 +338,57 @@ public abstract class GuessEvent implements Serializable {
             participation.settleHoldings();
         }
 
-        winningOptionIndex = winnerIndex;
+        winningOptionIndex = plan.winnerIndex;
         status = EventStatus.CLOSED;
 
-        return new CloseOutcome(id, name, winner.getName(), winner.getSharesBought(), grossPayout,
-                totalCommission, leftover, cancelledOrders, lines);
+        return new CloseOutcome(id, name, winner.getName(), winner.getSharesBought(), plan.grossPayout,
+                plan.totalCommission, plan.leftover, cancelledOrders, lines);
+    }
+
+    private static final class ClosePlan {
+        private final int winnerIndex;
+        private final EventOption winner;
+        private final List<PlannedPayout> payouts;
+        private final long grossPayout;
+        private final long totalCommission;
+        private final long leftover;
+
+        private ClosePlan(int winnerIndex,
+                          EventOption winner,
+                          List<PlannedPayout> payouts,
+                          long grossPayout,
+                          long totalCommission,
+                          long leftover) {
+            this.winnerIndex = winnerIndex;
+            this.winner = winner;
+            this.payouts = payouts;
+            this.grossPayout = grossPayout;
+            this.totalCommission = totalCommission;
+            this.leftover = leftover;
+        }
+    }
+
+    private static final class PlannedPayout {
+        private final String userKey;
+        private final String userName;
+        private final long winningShares;
+        private final long gross;
+        private final long commission;
+        private final long net;
+
+        private PlannedPayout(String userKey,
+                              String userName,
+                              long winningShares,
+                              long gross,
+                              long commission,
+                              long net) {
+            this.userKey = userKey;
+            this.userName = userName;
+            this.winningShares = winningShares;
+            this.gross = gross;
+            this.commission = commission;
+            this.net = net;
+        }
     }
 
     /* ------------------------------------------------------------------ shared helpers */
@@ -319,6 +399,10 @@ public abstract class GuessEvent implements Serializable {
     EventParticipation participationFor(User user) {
         return participations.computeIfAbsent(user.getKey(),
                 key -> new EventParticipation(user.getName(), options.size()));
+    }
+
+    EventParticipation existingParticipation(String userKey) {
+        return participations.get(userKey);
     }
 
     TradeRecord recordHistory(TradeKind kind,

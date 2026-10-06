@@ -97,6 +97,26 @@ public class LmsrEvent extends GuessEvent {
         requireSaneQuantity(quantity);
 
         long cost = quoteCostCents(optionIndex, quantity);
+        long commission = getCommissionType() == CommissionType.ON_PURCHASE
+                ? Cents.percentOf(cost, getCommissionPercent())
+                : 0L;
+        User marketMaker = users.require(getMarketMakerKey());
+        MoneyPreview preview = new MoneyPreview(this);
+        preview.observe(buyer);
+        preview.observe(marketMaker);
+        preview.debit(buyer.getKey(), cost);
+        preview.paid(buyer.getKey(), cost);
+        preview.eventDeposit(cost);
+        preview.addOptionShares(optionIndex, quantity);
+        if (commission > 0L) {
+            preview.debit(buyer.getKey(), commission);
+            preview.paid(buyer.getKey(), commission);
+            preview.credit(marketMaker.getKey(), commission);
+            preview.received(marketMaker.getKey(), commission);
+            preview.noteCommission(commission);
+        }
+        preview.addBought(buyer.getKey(), optionIndex, quantity, cost, commission);
+
         EventParticipation participation = participationFor(buyer);
         String optionName = getOptionName(optionIndex);
 
@@ -105,7 +125,7 @@ public class LmsrEvent extends GuessEvent {
         getAccount().deposit(cost);
         addSharesToOption(optionIndex, quantity);
 
-        long commission = chargePurchaseCommission(buyer, participation, cost, users,
+        chargePurchaseCommission(buyer, participation, cost, users,
                 quantity + " share(s) of \"" + optionName + "\"");
 
         participation.addBought(optionIndex, quantity, cost, commission);

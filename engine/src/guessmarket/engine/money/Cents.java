@@ -1,6 +1,9 @@
 package guessmarket.engine.money;
 
+import guessmarket.engine.exception.ArithmeticOverflowException;
+
 import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.math.RoundingMode;
 
 /**
@@ -26,7 +29,8 @@ public final class Cents {
 
     /** Converts a whole-unit amount as it appears in the XML file into cents. */
     public static long fromWholeUnits(long wholeUnits) {
-        return Math.multiplyExact(wholeUnits, PER_UNIT);
+        return exact(() -> Math.multiplyExact(wholeUnits, PER_UNIT),
+                "Converting " + wholeUnits + " whole units to cents does not fit in a 64-bit integer.");
     }
 
     /**
@@ -36,10 +40,15 @@ public final class Cents {
      * in this system means the LMSR cost function.</p>
      */
     public static long fromAmount(double amount) {
-        return BigDecimal.valueOf(amount)
-                .movePointRight(2)
-                .setScale(0, RoundingMode.HALF_UP)
-                .longValueExact();
+        try {
+            return BigDecimal.valueOf(amount)
+                    .movePointRight(2)
+                    .setScale(0, RoundingMode.HALF_UP)
+                    .longValueExact();
+        } catch (ArithmeticException ex) {
+            throw new ArithmeticOverflowException(
+                    "Converting the computed amount to cents does not fit in a 64-bit integer.", ex);
+        }
     }
 
     /** Converts cents back to a real-valued amount, for the LMSR formulae only. */
@@ -49,15 +58,19 @@ public final class Cents {
 
     /** {@code quantity} shares at {@code priceCents} each, refusing to overflow silently. */
     public static long times(long priceCents, long quantity) {
-        return Math.multiplyExact(priceCents, quantity);
+        return exact(() -> Math.multiplyExact(priceCents, quantity),
+                "Multiplying " + priceCents + " cents by quantity " + quantity
+                        + " does not fit in a 64-bit integer.");
     }
 
     public static long plus(long a, long b) {
-        return Math.addExact(a, b);
+        return exact(() -> Math.addExact(a, b),
+                "Adding " + a + " and " + b + " does not fit in a 64-bit integer.");
     }
 
     public static long minus(long a, long b) {
-        return Math.subtractExact(a, b);
+        return exact(() -> Math.subtractExact(a, b),
+                "Subtracting " + b + " from " + a + " does not fit in a 64-bit integer.");
     }
 
     /**
@@ -74,14 +87,18 @@ public final class Cents {
         if (percent < 0) {
             throw new IllegalArgumentException("a negative commission percentage makes no sense: " + percent);
         }
-        return divideHalfUp(Math.multiplyExact(amountCents, percent), 100L);
+        BigInteger product = BigInteger.valueOf(amountCents).multiply(BigInteger.valueOf(percent));
+        return divideHalfUpExact(product, BigInteger.valueOf(100L),
+                "Commission of " + percent + "% on " + amountCents
+                        + " cents does not fit in a 64-bit integer.");
     }
 
     /**
      * {@code numerator / denominator} rounded HALF_UP, for non-negative operands.
      *
-     * <p>Written as {@code (2n + d) / 2d} so that the half-way case is decided by integer
-     * arithmetic instead of by a floating point comparison.</p>
+     * <p>The half-way case is decided by comparing {@code 2 * remainder} with the
+     * denominator in exact integer arithmetic. Intermediate products that do not fit in a
+     * {@code long} are allowed; only a final quotient that does not fit is rejected.</p>
      */
     public static long divideHalfUp(long numerator, long denominator) {
         if (numerator < 0 || denominator <= 0) {
@@ -89,12 +106,39 @@ public final class Cents {
                     "divideHalfUp expects a non-negative numerator and a positive denominator, got "
                             + numerator + " / " + denominator);
         }
-        long doubled = Math.addExact(Math.multiplyExact(2L, numerator), denominator);
-        return doubled / Math.multiplyExact(2L, denominator);
+        return divideHalfUpExact(BigInteger.valueOf(numerator), BigInteger.valueOf(denominator),
+                "Rounding " + numerator + " / " + denominator + " does not fit in a 64-bit integer.");
+    }
+
+    private static long divideHalfUpExact(BigInteger numerator, BigInteger denominator, String message) {
+        BigInteger[] parts = numerator.divideAndRemainder(denominator);
+        BigInteger quotient = parts[0];
+        BigInteger remainder = parts[1];
+        if (remainder.shiftLeft(1).compareTo(denominator) >= 0) {
+            quotient = quotient.add(BigInteger.ONE);
+        }
+        try {
+            return quotient.longValueExact();
+        } catch (ArithmeticException ex) {
+            throw new ArithmeticOverflowException(message, ex);
+        }
     }
 
     /** The mid point between two prices, rounded HALF_UP. */
     public static long midPoint(long lowCents, long highCents) {
-        return divideHalfUp(Math.addExact(lowCents, highCents), 2L);
+        return divideHalfUp(plus(lowCents, highCents), 2L);
+    }
+
+    private static long exact(ExactLong operation, String message) {
+        try {
+            return operation.getAsLong();
+        } catch (ArithmeticException ex) {
+            throw new ArithmeticOverflowException(message, ex);
+        }
+    }
+
+    @FunctionalInterface
+    private interface ExactLong {
+        long getAsLong();
     }
 }

@@ -3,6 +3,7 @@ package guessmarket.engine.matching;
 import guessmarket.engine.model.Order;
 import guessmarket.engine.model.OrderBook;
 import guessmarket.engine.model.Side;
+import guessmarket.engine.money.Cents;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -100,14 +101,14 @@ public final class MatchingEngine {
             if (remaining == 0L) {
                 break;
             }
-            long combined = incoming.getPriceCents() + restingBid.getPriceCents();
+            long combined = Cents.plus(incoming.getPriceCents(), restingBid.getPriceCents());
             if (combined < baseValueCents) {
                 // Bids run from the highest price down, so nothing further along can qualify.
                 break;
             }
 
             long quantity = Math.min(remaining, restingBid.getRemainingQuantity());
-            long incomingPays = baseValueCents - restingBid.getPriceCents();
+            long incomingPays = Cents.minus(baseValueCents, restingBid.getPriceCents());
             mints.add(new PlannedMint(restingBid, quantity, restingBid.getPriceCents(), incomingPays));
             remaining -= quantity;
         }

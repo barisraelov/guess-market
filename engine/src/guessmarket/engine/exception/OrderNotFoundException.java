@@ -1,8 +1,7 @@
 package guessmarket.engine.exception;
 
 /**
- * Raised when an order cannot be cancelled because it is not resting in the book any more,
- * or because it belongs to somebody else.
+ * Raised when an order cannot be cancelled because it is not resting in the book any more.
  */
 public class OrderNotFoundException extends GuessMarketException {
 

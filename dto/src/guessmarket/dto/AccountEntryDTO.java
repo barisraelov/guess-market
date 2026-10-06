@@ -9,10 +9,13 @@ public final class AccountEntryDTO implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
-    private final int sequenceNumber;
-    private final String reason;
-    private final long deltaCents;
-    private final long balanceAfterCents;
+    private int sequenceNumber;
+    private String reason;
+    private long deltaCents;
+    private long balanceAfterCents;
+
+    public AccountEntryDTO() {
+    }
 
     public AccountEntryDTO(int sequenceNumber, String reason, long deltaCents, long balanceAfterCents) {
         this.sequenceNumber = sequenceNumber;

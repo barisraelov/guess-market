@@ -14,7 +14,9 @@ $pdfPath = Join-Path $project 'docs\readme.pdf'
 
 $wdAlignRight = 2
 $wdAlignCenter = 1
+$wdAlignLeft = 0
 $wdReadingOrderRtl = 0
+$wdReadingOrderLtr = 1
 $wdFormatPDF = 17
 $wdStory = 6
 $wdStatisticPages = 2
@@ -52,6 +54,7 @@ try {
         $selection.ParagraphFormat.LineSpacingRule = $wdLineSpaceExactly
         $selection.ParagraphFormat.LineSpacing = 14
         $selection.ParagraphFormat.Alignment = $wdAlignRight
+        $readingOrder = $wdReadingOrderRtl
 
         switch ($tag) {
             'K' {
@@ -63,6 +66,7 @@ try {
                 $selection.Font.Bold = $true
                 $selection.ParagraphFormat.Alignment = $wdAlignCenter
                 $selection.ParagraphFormat.SpaceAfter = 2
+                $readingOrder = $wdReadingOrderLtr
             }
             'S' {
                 $selection.Font.Size = 11
@@ -84,15 +88,29 @@ try {
             'L' {
                 $selection.Font.Name = 'Consolas'
                 $selection.Font.Size = 10
+                $selection.ParagraphFormat.Alignment = $wdAlignCenter
+                $readingOrder = $wdReadingOrderLtr
             }
             'F' {
                 $selection.ParagraphFormat.Alignment = $wdAlignCenter
                 $selection.Font.Name = 'Consolas'
+                $readingOrder = $wdReadingOrderLtr
             }
         }
 
-        $selection.ParagraphFormat.ReadingOrder = $wdReadingOrderRtl
-        $selection.TypeText($text)
+        $selection.ParagraphFormat.ReadingOrder = $readingOrder
+        $githubUrl = 'https://github.com/barisraelov/guess-market'
+        if ($tag -eq 'L' -and $text -eq $githubUrl) {
+            $missing = [Type]::Missing
+            $link = $document.Hyperlinks.Add($selection.Range, $githubUrl, $missing, $missing, $githubUrl)
+            $link.Range.Font.Name = 'Consolas'
+            $link.Range.Font.Size = 10
+            $link.Range.Font.Bold = $false
+            $link.Range.Select()
+            $selection.Collapse(0)
+        } else {
+            $selection.TypeText($text)
+        }
         $selection.TypeParagraph()
         $selection.Font.Bold = $false
         $selection.Font.Name = 'David'

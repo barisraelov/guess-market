@@ -9,12 +9,15 @@ public final class UserSummaryDTO implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
-    private final String name;
-    private final long cashCents;
-    private final long initialCashCents;
-    private final boolean blocked;
-    private final boolean marketMaker;
-    private final int marketMakerEventCount;
+    private String name;
+    private long cashCents;
+    private long initialCashCents;
+    private boolean blocked;
+    private boolean marketMaker;
+    private int marketMakerEventCount;
+
+    public UserSummaryDTO() {
+    }
 
     public UserSummaryDTO(String name,
                           long cashCents,

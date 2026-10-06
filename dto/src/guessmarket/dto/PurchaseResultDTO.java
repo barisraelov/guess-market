@@ -9,13 +9,16 @@ public final class PurchaseResultDTO implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
-    private final String optionName;
-    private final long quantity;
-    private final long costCents;
-    private final long commissionCents;
-    private final boolean buyerNowBlocked;
-    private final EventDetailsDTO eventAfterPurchase;
-    private final UserSummaryDTO buyerAfterPurchase;
+    private String optionName;
+    private long quantity;
+    private long costCents;
+    private long commissionCents;
+    private boolean buyerNowBlocked;
+    private EventDetailsDTO eventAfterPurchase;
+    private UserSummaryDTO buyerAfterPurchase;
+
+    public PurchaseResultDTO() {
+    }
 
     public PurchaseResultDTO(String optionName,
                              long quantity,

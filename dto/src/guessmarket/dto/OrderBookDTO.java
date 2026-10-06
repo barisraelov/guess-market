@@ -1,8 +1,6 @@
 package guessmarket.dto;
 
 import java.io.Serializable;
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
 /**
@@ -12,15 +10,18 @@ public final class OrderBookDTO implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
-    private final String optionName;
-    private final List<OrderDTO> bids;
-    private final List<OrderDTO> asks;
-    private final BookStatsDTO statistics;
+    private String optionName;
+    private List<OrderDTO> bids;
+    private List<OrderDTO> asks;
+    private BookStatsDTO statistics;
+
+    public OrderBookDTO() {
+    }
 
     public OrderBookDTO(String optionName, List<OrderDTO> bids, List<OrderDTO> asks, BookStatsDTO statistics) {
         this.optionName = optionName;
-        this.bids = Collections.unmodifiableList(new ArrayList<>(bids));
-        this.asks = Collections.unmodifiableList(new ArrayList<>(asks));
+        this.bids = DtoLists.copy(bids);
+        this.asks = DtoLists.copy(asks);
         this.statistics = statistics;
     }
 
@@ -29,11 +30,11 @@ public final class OrderBookDTO implements Serializable {
     }
 
     public List<OrderDTO> getBids() {
-        return bids;
+        return DtoLists.view(bids);
     }
 
     public List<OrderDTO> getAsks() {
-        return asks;
+        return DtoLists.view(asks);
     }
 
     public BookStatsDTO getStatistics() {

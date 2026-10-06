@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ProgressIndicator?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.TextArea?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+<VBox xmlns:fx="http://javafx.com/fxml" fx:controller="guessmarket.client.fx.ChatTabController"
+      spacing="8" styleClass="details-card">
+    <Label text="Chat" styleClass="section-title"/>
+    <Label text="Messages are shared by every signed-in user. History stays after Logout and is cleared only when the server process restarts."
+           styleClass="hint-label" wrapText="true"/>
+    <TableView fx:id="chatTable" VBox.vgrow="ALWAYS">
+        <columns>
+            <TableColumn fx:id="chatTimeColumn" text="Time" prefWidth="90"/>
+            <TableColumn fx:id="chatSenderColumn" text="Sender" prefWidth="140"/>
+            <TableColumn fx:id="chatTextColumn" text="Message" prefWidth="420"/>
+        </columns>
+        <placeholder>
+            <Label text="No chat messages yet"/>
+        </placeholder>
+    </TableView>
+    <HBox spacing="8" alignment="CENTER_LEFT" styleClass="chat-composer">
+        <TextArea fx:id="chatComposeArea" prefRowCount="3" wrapText="true" HBox.hgrow="ALWAYS"
+                  promptText="Write a message (Enter = new line, Ctrl+Enter = send)"/>
+        <Button fx:id="sendChatButton" text="Send" styleClass="action-button"/>
+        <ProgressIndicator fx:id="chatSendBusyIndicator" prefWidth="22" prefHeight="22"
+                           progress="-1.0" visible="false" managed="false"/>
+    </HBox>
+    <Label fx:id="chatErrorLabel" styleClass="error-label" wrapText="true"/>
+</VBox>

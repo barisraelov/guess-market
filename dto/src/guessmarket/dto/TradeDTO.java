@@ -9,15 +9,18 @@ public final class TradeDTO implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
-    private final int sequenceNumber;
-    private final TradeKindDTO kind;
-    private final String optionName;
-    private final boolean buy;
-    private final long quantity;
-    private final long amountCents;
-    private final long commissionCents;
-    private final Long pricePerShareCents;
-    private final String counterpartyName;
+    private int sequenceNumber;
+    private TradeKindDTO kind;
+    private String optionName;
+    private boolean buy;
+    private long quantity;
+    private long amountCents;
+    private long commissionCents;
+    private Long pricePerShareCents;
+    private String counterpartyName;
+
+    public TradeDTO() {
+    }
 
     public TradeDTO(int sequenceNumber,
                     TradeKindDTO kind,

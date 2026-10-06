@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.layout.VBox?>
+<fx:root type="javafx.scene.layout.VBox" spacing="6" xmlns:fx="http://javafx.com/fxml">
+    <Label text="Participations information" styleClass="section-title"/>
+    <TableView fx:id="participationsTable" prefHeight="180">
+        <columns>
+            <TableColumn fx:id="participantNameColumn" text="User" prefWidth="120"/>
+            <TableColumn fx:id="participantRoleColumn" text="Role" prefWidth="110"/>
+            <TableColumn fx:id="option1SharesColumn" text="Option 1 shares" prefWidth="120"/>
+            <TableColumn fx:id="option1ValueColumn" text="Option 1 value" prefWidth="110"/>
+            <TableColumn fx:id="option2SharesColumn" text="Option 2 shares" prefWidth="120"/>
+            <TableColumn fx:id="option2ValueColumn" text="Option 2 value" prefWidth="110"/>
+        </columns>
+        <placeholder>
+            <Label text="No participants yet"/>
+        </placeholder>
+    </TableView>
+</fx:root>

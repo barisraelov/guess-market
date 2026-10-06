@@ -10,14 +10,17 @@ public final class ExecutionLineDTO implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
-    private final TradeKindDTO kind;
-    private final String optionName;
-    private final boolean acquiredShares;
-    private final long quantity;
-    private final long priceCents;
-    private final long amountCents;
-    private final long commissionCents;
-    private final String counterpartyName;
+    private TradeKindDTO kind;
+    private String optionName;
+    private boolean acquiredShares;
+    private long quantity;
+    private long priceCents;
+    private long amountCents;
+    private long commissionCents;
+    private String counterpartyName;
+
+    public ExecutionLineDTO() {
+    }
 
     public ExecutionLineDTO(TradeKindDTO kind,
                             String optionName,

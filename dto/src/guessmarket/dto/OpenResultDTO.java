@@ -9,13 +9,16 @@ public final class OpenResultDTO implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
-    private final int eventId;
-    private final String eventName;
-    private final long fundedCents;
-    private final long pairsMinted;
-    private final long remainderCents;
-    private final EventDetailsDTO eventAfterOpen;
-    private final UserSummaryDTO marketMakerAfterOpen;
+    private int eventId;
+    private String eventName;
+    private long fundedCents;
+    private long pairsMinted;
+    private long remainderCents;
+    private EventDetailsDTO eventAfterOpen;
+    private UserSummaryDTO marketMakerAfterOpen;
+
+    public OpenResultDTO() {
+    }
 
     public OpenResultDTO(int eventId,
                          String eventName,

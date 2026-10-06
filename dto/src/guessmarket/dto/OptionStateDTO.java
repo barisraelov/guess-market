@@ -10,9 +10,12 @@ public final class OptionStateDTO implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
-    private final String name;
-    private final double currentValue;
-    private final long sharesBought;
+    private String name;
+    private double currentValue;
+    private long sharesBought;
+
+    public OptionStateDTO() {
+    }
 
     public OptionStateDTO(String name, double currentValue, long sharesBought) {
         this.name = name;

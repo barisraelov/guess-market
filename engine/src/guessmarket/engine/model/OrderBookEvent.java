@@ -3,6 +3,7 @@ package guessmarket.engine.model;
 import guessmarket.engine.exception.InsufficientSharesException;
 import guessmarket.engine.exception.InvalidQuantityException;
 import guessmarket.engine.exception.InvalidSideException;
+import guessmarket.engine.exception.NotOrderOwnerException;
 import guessmarket.engine.exception.OrderNotFoundException;
 import guessmarket.engine.exception.PriceOutOfRangeException;
 import guessmarket.engine.matching.MatchingEngine;
@@ -156,9 +157,9 @@ public class OrderBookEvent extends GuessEvent {
         requireSanePrice(priceCents);
         requireSaneSide(side);
 
-        EventParticipation participation = participationFor(actor);
+        EventParticipation existing = existingParticipation(actor.getKey());
         if (side == Side.SELL) {
-            long held = participation.getHolding(optionIndex).getShares();
+            long held = existing == null ? 0L : existing.getHolding(optionIndex).getShares();
             long locked = books[optionIndex].getSharesLockedForSaleBy(actor.getKey());
             if (quantity > held - locked) {
                 throw new InsufficientSharesException(actor.getName(), getOptionName(optionIndex),
@@ -166,13 +167,17 @@ public class OrderBookEvent extends GuessEvent {
             }
         }
 
-        Order incoming = new Order(nextOrderId++, nextSequenceNumber++, actor.getName(), side,
-                optionIndex, quantity, priceCents);
+        Order probe = new Order(0L, 0L, actor.getName(), side, optionIndex, quantity, priceCents);
         OrderBook ownBook = books[optionIndex];
         OrderBook oppositeBook = books[1 - optionIndex];
 
-        MatchPlan plan = MatchingEngine.plan(ownBook, oppositeBook, incoming,
+        MatchPlan plan = MatchingEngine.plan(ownBook, oppositeBook, probe,
                 getPayoutPerWinningShareCents(), mintingAllowed);
+        requirePlanFitsInLong(plan, actor, users);
+
+        Order incoming = new Order(nextOrderId++, nextSequenceNumber++, actor.getName(), side,
+                optionIndex, quantity, priceCents);
+        participationFor(actor);
 
         List<ExecutionLine> executions = new ArrayList<>();
         for (PlannedFill fill : plan.getFills()) {
@@ -199,13 +204,95 @@ public class OrderBookEvent extends GuessEvent {
                 continue;
             }
             if (!resting.getUserKey().equals(actor.getKey())) {
-                throw new OrderNotFoundException(orderId, getId(),
-                        "it belongs to \"" + resting.getUserName() + "\", not to \"" + actor.getName() + "\"");
+                throw new NotOrderOwnerException(orderId, getId(), resting.getUserName(), actor.getName());
             }
             book.remove(resting);
             return resting;
         }
         throw new OrderNotFoundException(orderId, getId(), "it is not resting in either book");
+    }
+
+    /**
+     * Confirms every money, commission, share-count and event-account total implied by the
+     * match plan fits in a {@code long} before any participation, order id or book change.
+     *
+     * <p>Fills and mints are applied to the preview in the same order {@link #applyFill}
+     * and {@link #applyMint} will run, so later legs see accumulated cash, participation
+     * totals and holding shares/paid/commission rather than the original values.</p>
+     */
+    private void requirePlanFitsInLong(MatchPlan plan, User incomingUser, UserRegistry users) {
+        MoneyPreview preview = new MoneyPreview(this);
+        User marketMaker = users.require(getMarketMakerKey());
+        preview.observe(incomingUser);
+        preview.observe(marketMaker);
+        String incomingKey = incomingUser.getKey();
+        String marketMakerKey = marketMaker.getKey();
+
+        for (PlannedFill fill : plan.getFills()) {
+            User restingUser = users.require(fill.getRestingOrder().getUserKey());
+            preview.observe(restingUser);
+            long amount = Cents.times(fill.getExecutionPriceCents(), fill.getQuantity());
+            long commission = purchaseCommissionOrZero(amount);
+            String buyerKey = fill.isIncomingBuyer() ? incomingKey : restingUser.getKey();
+            String sellerKey = fill.isIncomingBuyer() ? restingUser.getKey() : incomingKey;
+            int optionIndex = fill.getRestingOrder().getOptionIndex();
+            preview.debit(buyerKey, amount);
+            preview.paid(buyerKey, amount);
+            preview.credit(sellerKey, amount);
+            preview.received(sellerKey, amount);
+            if (commission > 0L) {
+                preview.debit(buyerKey, commission);
+                preview.paid(buyerKey, commission);
+                preview.credit(marketMakerKey, commission);
+                preview.received(marketMakerKey, commission);
+                preview.noteCommission(commission);
+            }
+            preview.removeSold(sellerKey, optionIndex, fill.getQuantity());
+            preview.addBought(buyerKey, optionIndex, fill.getQuantity(), amount, commission);
+        }
+        for (PlannedMint mint : plan.getMints()) {
+            User restingUser = users.require(mint.getRestingOrder().getUserKey());
+            preview.observe(restingUser);
+            long incomingAmount = Cents.times(mint.getIncomingPriceCents(), mint.getQuantity());
+            long restingAmount = Cents.times(mint.getRestingPriceCents(), mint.getQuantity());
+            long incomingCommission = purchaseCommissionOrZero(incomingAmount);
+            long restingCommission = purchaseCommissionOrZero(restingAmount);
+            preview.debit(incomingKey, incomingAmount);
+            preview.paid(incomingKey, incomingAmount);
+            preview.eventDeposit(incomingAmount);
+            preview.debit(restingUser.getKey(), restingAmount);
+            preview.paid(restingUser.getKey(), restingAmount);
+            preview.eventDeposit(restingAmount);
+            if (incomingCommission > 0L) {
+                preview.debit(incomingKey, incomingCommission);
+                preview.paid(incomingKey, incomingCommission);
+                preview.credit(marketMakerKey, incomingCommission);
+                preview.received(marketMakerKey, incomingCommission);
+                preview.noteCommission(incomingCommission);
+            }
+            if (restingCommission > 0L) {
+                preview.debit(restingUser.getKey(), restingCommission);
+                preview.paid(restingUser.getKey(), restingCommission);
+                preview.credit(marketMakerKey, restingCommission);
+                preview.received(marketMakerKey, restingCommission);
+                preview.noteCommission(restingCommission);
+            }
+            int restingOption = mint.getRestingOrder().getOptionIndex();
+            int incomingOption = 1 - restingOption;
+            preview.addBought(incomingKey, incomingOption, mint.getQuantity(), incomingAmount,
+                    incomingCommission);
+            preview.addBought(restingUser.getKey(), restingOption, mint.getQuantity(), restingAmount,
+                    restingCommission);
+            preview.addOptionShares(incomingOption, mint.getQuantity());
+            preview.addOptionShares(restingOption, mint.getQuantity());
+        }
+    }
+
+    private long purchaseCommissionOrZero(long amountCents) {
+        if (getCommissionType() != CommissionType.ON_PURCHASE) {
+            return 0L;
+        }
+        return Cents.percentOf(amountCents, getCommissionPercent());
     }
 
     @Override

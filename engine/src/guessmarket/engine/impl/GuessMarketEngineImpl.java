@@ -11,20 +11,24 @@ import guessmarket.dto.OrderResultDTO;
 import guessmarket.dto.PurchaseResultDTO;
 import guessmarket.dto.SideDTO;
 import guessmarket.dto.StateFileResultDTO;
+import guessmarket.dto.UploadResultDTO;
 import guessmarket.dto.UserDetailsDTO;
 import guessmarket.dto.UserEventInvolvementDTO;
 import guessmarket.dto.UserSummaryDTO;
 import guessmarket.engine.api.GuessMarketEngine;
+import guessmarket.engine.exception.DuplicateEventNameException;
 import guessmarket.engine.exception.EventCreationException;
-import guessmarket.engine.exception.NoActiveEventsException;
-import guessmarket.engine.exception.NoFileLoadedException;
+import guessmarket.engine.exception.EventImportException;
+import guessmarket.engine.exception.UserBlockedException;
+import guessmarket.engine.importing.Ex3EventImporter;
+import guessmarket.engine.importing.PreparedEventImportDTO;
+import guessmarket.engine.importing.PreparedEventImportDTO.PreparedImportedEvent;
 import guessmarket.engine.loader.JaxbSystemDataLoader;
 import guessmarket.engine.loader.SystemDataLoader;
 import guessmarket.engine.model.CloseOutcome;
-import guessmarket.engine.model.EventParticipation;
-import guessmarket.engine.model.ExecutionLine;
 import guessmarket.engine.model.GuessEvent;
 import guessmarket.engine.model.GuessMarketSystem;
+import guessmarket.engine.model.Names;
 import guessmarket.engine.model.OpenOutcome;
 import guessmarket.engine.model.Order;
 import guessmarket.engine.model.OrderPlacementOutcome;
@@ -35,7 +39,9 @@ import guessmarket.engine.persistence.SerializedSystemStateRepository;
 import guessmarket.engine.persistence.SystemStateRepository;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * The Guess Market engine.
@@ -60,7 +66,7 @@ public class GuessMarketEngineImpl implements GuessMarketEngine {
         this.dataLoader = dataLoader;
         this.stateRepository = stateRepository;
         this.mapper = new EventDtoMapper();
-        this.loadedSystem = null;
+        this.loadedSystem = GuessMarketSystem.empty();
     }
 
     @Override
@@ -82,11 +88,7 @@ public class GuessMarketEngineImpl implements GuessMarketEngine {
 
     @Override
     public List<EventSummaryDTO> getActiveEvents() {
-        List<GuessEvent> active = requireLoadedSystem().getActiveEvents();
-        if (active.isEmpty()) {
-            throw new NoActiveEventsException();
-        }
-        return mapper.toSummaries(active);
+        return mapper.toSummaries(requireLoadedSystem().getActiveEvents());
     }
 
     @Override
@@ -105,15 +107,7 @@ public class GuessMarketEngineImpl implements GuessMarketEngine {
 
     @Override
     public UserDetailsDTO getUserDetails(String userName) {
-        GuessMarketSystem system = requireLoadedSystem();
-        User user = system.getUsers().require(userName);
-        List<UserEventInvolvementDTO> involvements = new ArrayList<>();
-        for (GuessEvent event : system.getEvents()) {
-            if (event.hasParticipant(user.getName()) || user.isMarketMakerOf(event.getId())) {
-                involvements.add(mapper.toInvolvement(event, user));
-            }
-        }
-        return new UserDetailsDTO(mapper.toUserSummary(user), mapper.toLedger(user), involvements);
+        return toUserDetails(requireLoadedSystem(), requireLoadedSystem().getUsers().require(userName));
     }
 
     @Override
@@ -121,6 +115,49 @@ public class GuessMarketEngineImpl implements GuessMarketEngine {
         GuessMarketSystem system = requireLoadedSystem();
         User user = system.getUsers().require(userName);
         return mapper.toInvolvement(system.findById(eventId), user);
+    }
+
+    @Override
+    public UserSummaryDTO registerOrGetUser(String name) {
+        User user = requireLoadedSystem().registerOrGetUser(name);
+        return mapper.toUserSummary(user);
+    }
+
+    @Override
+    public UserDetailsDTO deposit(String userName, long amountCents) {
+        GuessMarketSystem system = requireLoadedSystem();
+        User user = system.deposit(userName, amountCents);
+        return toUserDetails(system, user);
+    }
+
+    @Override
+    public PreparedEventImportDTO prepareEventImport(byte[] xml) {
+        return Ex3EventImporter.prepare(xml);
+    }
+
+    @Override
+    public UploadResultDTO commitEventImport(PreparedEventImportDTO prepared, String uploaderName) {
+        GuessMarketSystem system = requireLoadedSystem();
+        if (prepared == null || prepared.getEvents().isEmpty()) {
+            throw new EventImportException("no prepared events to import");
+        }
+        User uploader = system.getUsers().require(uploaderName);
+        Set<String> liveKeys = new LinkedHashSet<>(system.eventNameKeys());
+        for (PreparedImportedEvent spec : prepared.getEvents()) {
+            String key = Names.key(spec.getName());
+            if (liveKeys.contains(key)) {
+                String existing = system.eventDisplayNameForKey(key);
+                throw new DuplicateEventNameException(existing == null ? "an event already in the system" : existing,
+                        spec.getName());
+            }
+            liveKeys.add(key);
+        }
+        int firstId = system.nextEventId();
+        List<GuessEvent> planned = Ex3EventImporter.materialize(prepared, firstId);
+        for (GuessEvent event : planned) {
+            system.addCreatedEvent(event, uploader);
+        }
+        return new UploadResultDTO("", planned.size(), mapper.toSummaries(planned));
     }
 
     @Override
@@ -206,7 +243,7 @@ public class GuessMarketEngineImpl implements GuessMarketEngine {
         }
         User creator = system.getUsers().require(request.getCreatorUserName());
         if (creator.isBlocked()) {
-            throw new guessmarket.engine.exception.UserBlockedException(creator.getName(), creator.getCashCents());
+            throw new UserBlockedException(creator.getName(), creator.getCashCents());
         }
         GuessEvent event = CreatedEventFactory.build(system.nextEventId(), request);
         system.addCreatedEvent(event, creator);
@@ -229,12 +266,22 @@ public class GuessMarketEngineImpl implements GuessMarketEngine {
                 restored.getEventCount());
     }
 
+    private UserDetailsDTO toUserDetails(GuessMarketSystem system, User user) {
+        List<UserEventInvolvementDTO> involvements = new ArrayList<>();
+        for (GuessEvent event : system.getEvents()) {
+            if (event.hasParticipant(user.getName()) || user.isMarketMakerOf(event.getId())) {
+                involvements.add(mapper.toInvolvement(event, user));
+            }
+        }
+        return new UserDetailsDTO(mapper.toUserSummary(user), mapper.toLedger(user), involvements);
+    }
+
     private OrderResultDTO toOrderResult(GuessMarketSystem system,
                                          int eventId,
                                          OrderPlacementOutcome outcome,
                                          User submitter) {
         List<ExecutionLineDTO> executions = new ArrayList<>();
-        for (ExecutionLine line : outcome.getExecutions()) {
+        for (guessmarket.engine.model.ExecutionLine line : outcome.getExecutions()) {
             executions.add(mapper.toExecution(line));
         }
         return new OrderResultDTO(
@@ -260,9 +307,6 @@ public class GuessMarketEngineImpl implements GuessMarketEngine {
     }
 
     private GuessMarketSystem requireLoadedSystem() {
-        if (loadedSystem == null) {
-            throw new NoFileLoadedException();
-        }
         return loadedSystem;
     }
 }

@@ -9,11 +9,14 @@ public final class BookStatsDTO implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
-    private final Long lastCents;
-    private final Long bidCents;
-    private final Long askCents;
-    private final Long midCents;
-    private final Long spreadCents;
+    private Long lastCents;
+    private Long bidCents;
+    private Long askCents;
+    private Long midCents;
+    private Long spreadCents;
+
+    public BookStatsDTO() {
+    }
 
     public BookStatsDTO(Long lastCents, Long bidCents, Long askCents, Long midCents, Long spreadCents) {
         this.lastCents = lastCents;

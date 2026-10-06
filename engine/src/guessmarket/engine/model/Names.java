@@ -24,11 +24,11 @@ public final class Names {
         if (rawName == null) {
             return "";
         }
-        return rawName.trim().toLowerCase(Locale.ROOT);
+        return rawName.strip().toLowerCase(Locale.ROOT);
     }
 
-    /** The display form of a name: trimmed, but otherwise exactly as written. */
+    /** The display form of a name: stripped, but otherwise exactly as written. */
     public static String display(String rawName) {
-        return rawName == null ? "" : rawName.trim();
+        return rawName == null ? "" : rawName.strip();
     }
 }

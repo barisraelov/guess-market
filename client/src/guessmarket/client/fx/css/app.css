@@ -1,0 +1,71 @@
+.root {
+    -fx-font-family: "Segoe UI", "Calibri", sans-serif;
+    -fx-font-size: 13px;
+    -fx-background-color: #f6f1e7;
+    -fx-text-fill: #222;
+}
+.app-title {
+    -fx-font-size: 22px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #1f2a44;
+}
+.header-bar {
+    -fx-padding: 10 14 10 14;
+    -fx-background-color: #efe6d6;
+    -fx-spacing: 10;
+}
+.button-load {
+    -fx-background-color: #3d8b40;
+    -fx-text-fill: white;
+    -fx-font-weight: bold;
+    -fx-padding: 8 16 8 16;
+}
+.button-load:hover { -fx-background-color: #347a37; }
+.section-title {
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #1f2a44;
+}
+.subtle-label { -fx-text-fill: #5b5b5b; }
+.stats-bar {
+    -fx-padding: 6 8 6 8;
+    -fx-background-color: #e8e0d2;
+    -fx-background-radius: 4;
+}
+.stat-value { -fx-font-weight: bold; -fx-padding: 0 4 0 0; }
+.order-book-card {
+    -fx-padding: 8;
+    -fx-background-color: #fffaf2;
+    -fx-border-color: #d7cbb8;
+    -fx-border-radius: 6;
+    -fx-background-radius: 6;
+}
+.account-badge {
+    -fx-background-color: #c44b8a;
+    -fx-text-fill: white;
+    -fx-font-weight: bold;
+    -fx-padding: 8 14 8 14;
+    -fx-background-radius: 4;
+}
+.action-button {
+    -fx-background-color: #2f5d8c;
+    -fx-text-fill: white;
+    -fx-font-weight: bold;
+}
+.filter-bar {
+    -fx-padding: 8;
+    -fx-spacing: 8;
+    -fx-background-color: #f3d5d8;
+    -fx-background-radius: 4;
+}
+.details-card {
+    -fx-padding: 10;
+    -fx-background-color: #f0eee8;
+    -fx-border-color: #cfc7b8;
+}
+.table-view { -fx-background-color: white; }
+.blocked-label { -fx-text-fill: #a11; -fx-font-weight: bold; }
+.error-label {
+    -fx-text-fill: #a11;
+    -fx-font-weight: bold;
+}

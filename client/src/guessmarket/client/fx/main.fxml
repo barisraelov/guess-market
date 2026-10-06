@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.CheckBox?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ProgressIndicator?>
+<?import javafx.scene.control.Tab?>
+<?import javafx.scene.control.TabPane?>
+<?import javafx.scene.layout.FlowPane?>
+<?import javafx.scene.layout.VBox?>
+<VBox xmlns:fx="http://javafx.com/fxml" fx:controller="guessmarket.client.fx.MainController"
+      fx:id="mainRoot">
+    <VBox spacing="6" styleClass="header-bar">
+        <Label text="Guess Market" styleClass="app-title"/>
+        <FlowPane hgap="10" vgap="6" styleClass="header-actions" prefWrapLength="860">
+            <Label fx:id="signedInLabel" styleClass="section-title"/>
+            <Button fx:id="uploadFileButton" text="Upload file" styleClass="button-load"/>
+            <ProgressIndicator fx:id="uploadBusyIndicator" prefWidth="22" prefHeight="22"
+                               progress="-1.0" visible="false" managed="false"/>
+            <Label fx:id="commsStatusLabel" styleClass="subtle-label" wrapText="true" maxWidth="420"/>
+            <ComboBox fx:id="skinBox" prefWidth="140"/>
+            <CheckBox fx:id="animationsCheck" text="Animations"/>
+            <Button fx:id="logoutButton" text="Logout"/>
+            <ProgressIndicator fx:id="logoutBusyIndicator" prefWidth="22" prefHeight="22"
+                               progress="-1.0" visible="false" managed="false"/>
+        </FlowPane>
+    </VBox>
+    <TabPane fx:id="mainTabs" tabClosingPolicy="UNAVAILABLE" VBox.vgrow="ALWAYS">
+        <Tab text="Events" closable="false">
+            <fx:include fx:id="eventsTab" source="events-tab.fxml"/>
+        </Tab>
+        <Tab text="Account" closable="false">
+            <fx:include fx:id="accountTab" source="account-tab.fxml"/>
+        </Tab>
+        <Tab text="Chat" closable="false">
+            <fx:include fx:id="chatTab" source="chat-tab.fxml"/>
+        </Tab>
+    </TabPane>
+</VBox>

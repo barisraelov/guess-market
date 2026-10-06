@@ -1,8 +1,6 @@
 package guessmarket.dto;
 
 import java.io.Serializable;
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
 /**
@@ -12,12 +10,15 @@ public final class ParticipantDTO implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
-    private final String userName;
-    private final List<HoldingDTO> holdings;
-    private final long cashInCents;
-    private final long cashOutCents;
-    private final long netCashFlowCents;
-    private final boolean marketMaker;
+    private String userName;
+    private List<HoldingDTO> holdings;
+    private long cashInCents;
+    private long cashOutCents;
+    private long netCashFlowCents;
+    private boolean marketMaker;
+
+    public ParticipantDTO() {
+    }
 
     public ParticipantDTO(String userName,
                           List<HoldingDTO> holdings,
@@ -26,7 +27,7 @@ public final class ParticipantDTO implements Serializable {
                           long netCashFlowCents,
                           boolean marketMaker) {
         this.userName = userName;
-        this.holdings = Collections.unmodifiableList(new ArrayList<>(holdings));
+        this.holdings = DtoLists.copy(holdings);
         this.cashInCents = cashInCents;
         this.cashOutCents = cashOutCents;
         this.netCashFlowCents = netCashFlowCents;
@@ -38,7 +39,7 @@ public final class ParticipantDTO implements Serializable {
     }
 
     public List<HoldingDTO> getHoldings() {
-        return holdings;
+        return DtoLists.view(holdings);
     }
 
     public long getCashInCents() {

@@ -1,6 +1,11 @@
 package guessmarket.engine.model;
 
+import guessmarket.dto.UserNameLimits;
+import guessmarket.engine.exception.ArithmeticOverflowException;
+import guessmarket.engine.exception.EmptyUserNameException;
 import guessmarket.engine.exception.EventNotFoundException;
+import guessmarket.engine.exception.InvalidDepositException;
+import guessmarket.engine.exception.UserNameTooLongException;
 import guessmarket.engine.exception.WrongTradingMethodException;
 import guessmarket.engine.money.Cents;
 
@@ -8,14 +13,16 @@ import java.io.Serial;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
- * Everything currently loaded: the events, the users, and a note of where they came from.
+ * Everything currently in memory: the events, the users, and a note of where they came from.
  *
- * <p>Loading a new file builds a whole new instance rather than mutating this one, which
- * is what makes "a bad file never disturbs what is already loaded" true by construction.</p>
+ * <p>An exercise-2 file load still replaces the instance. Exercise-3 registration, deposit
+ * and event import mutate this instance, appending events rather than replacing them.</p>
  */
 public class GuessMarketSystem implements Serializable {
 
@@ -25,6 +32,10 @@ public class GuessMarketSystem implements Serializable {
     private final String sourceFilePath;
     private final List<GuessEvent> events;
     private final UserRegistry users;
+
+    public static GuessMarketSystem empty() {
+        return new GuessMarketSystem("", List.of(), new UserRegistry(), Map.of());
+    }
 
     public GuessMarketSystem(String sourceFilePath,
                              List<GuessEvent> events,
@@ -84,6 +95,55 @@ public class GuessMarketSystem implements Serializable {
         return total;
     }
 
+    public User registerOrGetUser(String rawName) {
+        String display = Names.display(rawName);
+        if (display.isEmpty()) {
+            throw new EmptyUserNameException();
+        }
+        if (UserNameLimits.tooLong(display)) {
+            throw new UserNameTooLongException();
+        }
+        User existing = users.find(display);
+        if (existing != null) {
+            return existing;
+        }
+        User created = new User(display, 0L);
+        users.add(created);
+        return created;
+    }
+
+    public User deposit(String userName, long amountCents) {
+        if (amountCents <= 0L) {
+            throw new InvalidDepositException(amountCents);
+        }
+        User user = users.require(userName);
+        try {
+            user.credit(amountCents, "Deposit of " + amountCents + " cents");
+        } catch (ArithmeticOverflowException | ArithmeticException ex) {
+            throw new InvalidDepositException(
+                    "Deposit of " + amountCents + " cents would overflow the account of \""
+                            + user.getName() + "\".", ex);
+        }
+        return user;
+    }
+
+    public Set<String> eventNameKeys() {
+        Set<String> keys = new LinkedHashSet<>();
+        for (GuessEvent event : events) {
+            keys.add(Names.key(event.getName()));
+        }
+        return Collections.unmodifiableSet(keys);
+    }
+
+    public String eventDisplayNameForKey(String key) {
+        for (GuessEvent event : events) {
+            if (Names.key(event.getName()).equals(key)) {
+                return event.getName();
+            }
+        }
+        return null;
+    }
+
     public OpenOutcome openEvent(String userName, int eventId) {
         User actor = users.require(userName);
         OpenOutcome outcome = findById(eventId).open(actor);
@@ -139,7 +199,7 @@ public class GuessMarketSystem implements Serializable {
         int next = 1;
         for (GuessEvent event : events) {
             if (event.getId() >= next) {
-                next = event.getId() + 1;
+                next = Math.addExact(event.getId(), 1);
             }
         }
         return next;

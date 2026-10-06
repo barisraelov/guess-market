@@ -17,6 +17,9 @@ docs/readme.pdf
 # Saved system state files from the exercise 1 bonus (not used in exercise 2)
 *.gm
 
+# Exercise 3 engine tests: kept on disk for development, never in Git or the submission ZIP
+tests/
+
 # IDE and OS clutter
 .idea/
 *.iml

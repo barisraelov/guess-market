@@ -9,13 +9,16 @@ public final class OrderDTO implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
-    private final long id;
-    private final String userName;
-    private final SideDTO side;
-    private final String optionName;
-    private final long remainingQuantity;
-    private final long originalQuantity;
-    private final long priceCents;
+    private long id;
+    private String userName;
+    private SideDTO side;
+    private String optionName;
+    private long remainingQuantity;
+    private long originalQuantity;
+    private long priceCents;
+
+    public OrderDTO() {
+    }
 
     public OrderDTO(long id,
                     String userName,

@@ -1,8 +1,6 @@
 package guessmarket.dto;
 
 import java.io.Serializable;
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
 /**
@@ -13,17 +11,20 @@ public final class OrderResultDTO implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
-    private final long orderId;
-    private final int eventId;
-    private final String optionName;
-    private final SideDTO side;
-    private final long requestedQuantity;
-    private final long executedQuantity;
-    private final long restingQuantity;
-    private final List<ExecutionLineDTO> executions;
-    private final boolean submitterBlocked;
-    private final EventDetailsDTO eventAfterOrder;
-    private final UserSummaryDTO submitterAfterOrder;
+    private long orderId;
+    private int eventId;
+    private String optionName;
+    private SideDTO side;
+    private long requestedQuantity;
+    private long executedQuantity;
+    private long restingQuantity;
+    private List<ExecutionLineDTO> executions;
+    private boolean submitterBlocked;
+    private EventDetailsDTO eventAfterOrder;
+    private UserSummaryDTO submitterAfterOrder;
+
+    public OrderResultDTO() {
+    }
 
     public OrderResultDTO(long orderId,
                           int eventId,
@@ -43,7 +44,7 @@ public final class OrderResultDTO implements Serializable {
         this.requestedQuantity = requestedQuantity;
         this.executedQuantity = executedQuantity;
         this.restingQuantity = restingQuantity;
-        this.executions = Collections.unmodifiableList(new ArrayList<>(executions));
+        this.executions = DtoLists.copy(executions);
         this.submitterBlocked = submitterBlocked;
         this.eventAfterOrder = eventAfterOrder;
         this.submitterAfterOrder = submitterAfterOrder;
@@ -78,7 +79,7 @@ public final class OrderResultDTO implements Serializable {
     }
 
     public List<ExecutionLineDTO> getExecutions() {
-        return executions;
+        return DtoLists.view(executions);
     }
 
     public boolean isSubmitterBlocked() {

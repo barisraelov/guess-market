@@ -1,8 +1,6 @@
 package guessmarket.dto;
 
 import java.io.Serializable;
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
 /**
@@ -12,19 +10,22 @@ public final class EventDetailsDTO implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
-    private final EventSummaryDTO summary;
-    private final List<OptionStateDTO> optionStates;
-    private final long accountBalanceCents;
-    private final long totalCommissionCollectedCents;
-    private final List<TradeDTO> tradeHistoryLatestFirst;
-    private final List<OrderBookDTO> orderBooks;
-    private final List<ParticipantDTO> participants;
-    private final String winningOptionName;
-    private final long liquidityParameter;
-    private final long baseValueCents;
-    private final long openingInvestmentCents;
-    private final boolean mintingAllowed;
-    private final long marketMakerNetResultCents;
+    private EventSummaryDTO summary;
+    private List<OptionStateDTO> optionStates;
+    private long accountBalanceCents;
+    private long totalCommissionCollectedCents;
+    private List<TradeDTO> tradeHistoryLatestFirst;
+    private List<OrderBookDTO> orderBooks;
+    private List<ParticipantDTO> participants;
+    private String winningOptionName;
+    private long liquidityParameter;
+    private long baseValueCents;
+    private long openingInvestmentCents;
+    private boolean mintingAllowed;
+    private long marketMakerNetResultCents;
+
+    public EventDetailsDTO() {
+    }
 
     public EventDetailsDTO(EventSummaryDTO summary,
                            List<OptionStateDTO> optionStates,
@@ -40,13 +41,12 @@ public final class EventDetailsDTO implements Serializable {
                            boolean mintingAllowed,
                            long marketMakerNetResultCents) {
         this.summary = summary;
-        this.optionStates = Collections.unmodifiableList(new ArrayList<>(optionStates));
+        this.optionStates = DtoLists.copy(optionStates);
         this.accountBalanceCents = accountBalanceCents;
         this.totalCommissionCollectedCents = totalCommissionCollectedCents;
-        this.tradeHistoryLatestFirst =
-                Collections.unmodifiableList(new ArrayList<>(tradeHistoryLatestFirst));
-        this.orderBooks = Collections.unmodifiableList(new ArrayList<>(orderBooks));
-        this.participants = Collections.unmodifiableList(new ArrayList<>(participants));
+        this.tradeHistoryLatestFirst = DtoLists.copy(tradeHistoryLatestFirst);
+        this.orderBooks = DtoLists.copy(orderBooks);
+        this.participants = DtoLists.copy(participants);
         this.winningOptionName = winningOptionName;
         this.liquidityParameter = liquidityParameter;
         this.baseValueCents = baseValueCents;
@@ -60,7 +60,7 @@ public final class EventDetailsDTO implements Serializable {
     }
 
     public List<OptionStateDTO> getOptionStates() {
-        return optionStates;
+        return DtoLists.view(optionStates);
     }
 
     public long getAccountBalanceCents() {
@@ -81,15 +81,15 @@ public final class EventDetailsDTO implements Serializable {
     }
 
     public List<TradeDTO> getTradeHistoryLatestFirst() {
-        return tradeHistoryLatestFirst;
+        return DtoLists.view(tradeHistoryLatestFirst);
     }
 
     public List<OrderBookDTO> getOrderBooks() {
-        return orderBooks;
+        return DtoLists.view(orderBooks);
     }
 
     public List<ParticipantDTO> getParticipants() {
-        return participants;
+        return DtoLists.view(participants);
     }
 
     public String getWinningOptionName() {
@@ -115,7 +115,7 @@ public final class EventDetailsDTO implements Serializable {
     }
 
     public boolean isClosed() {
-        return summary.getStatus() == EventStatusDTO.CLOSED;
+        return summary != null && summary.getStatus() == EventStatusDTO.CLOSED;
     }
 
     /**

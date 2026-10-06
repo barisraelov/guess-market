@@ -12,11 +12,14 @@ public final class HoldingDTO implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
-    private final String optionName;
-    private final long shares;
-    private final long totalPaidCents;
-    private final long totalCommissionCents;
-    private final Long valueCents;
+    private String optionName;
+    private long shares;
+    private long totalPaidCents;
+    private long totalCommissionCents;
+    private Long valueCents;
+
+    public HoldingDTO() {
+    }
 
     public HoldingDTO(String optionName,
                       long shares,

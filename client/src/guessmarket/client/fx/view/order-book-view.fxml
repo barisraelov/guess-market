@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.layout.VBox?>
+<fx:root type="javafx.scene.layout.VBox" spacing="6" styleClass="order-book-card"
+         xmlns:fx="http://javafx.com/fxml">
+    <Label fx:id="optionTitle" styleClass="section-title" text="Option order book"/>
+    <VBox fx:id="statsHost"/>
+    <Label text="Bids" styleClass="subtle-label"/>
+    <TableView fx:id="bidsTable" prefHeight="140">
+        <columns>
+            <TableColumn fx:id="bidUserColumn" text="User" prefWidth="120"/>
+            <TableColumn fx:id="bidQtyColumn" text="Quantity" prefWidth="80"/>
+            <TableColumn fx:id="bidPriceColumn" text="Price" prefWidth="80"/>
+        </columns>
+        <columnResizePolicy>
+            <TableView fx:constant="CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN"/>
+        </columnResizePolicy>
+        <placeholder>
+            <Label text="No bids"/>
+        </placeholder>
+    </TableView>
+    <Label text="Asks" styleClass="subtle-label"/>
+    <TableView fx:id="asksTable" prefHeight="140">
+        <columns>
+            <TableColumn fx:id="askUserColumn" text="User" prefWidth="120"/>
+            <TableColumn fx:id="askQtyColumn" text="Quantity" prefWidth="80"/>
+            <TableColumn fx:id="askPriceColumn" text="Price" prefWidth="80"/>
+        </columns>
+        <columnResizePolicy>
+            <TableView fx:constant="CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN"/>
+        </columnResizePolicy>
+        <placeholder>
+            <Label text="No asks"/>
+        </placeholder>
+    </TableView>
+</fx:root>

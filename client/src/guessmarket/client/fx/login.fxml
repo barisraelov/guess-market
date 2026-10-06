@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ProgressIndicator?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+<StackPane xmlns:fx="http://javafx.com/fxml" fx:controller="guessmarket.client.fx.LoginController"
+           fx:id="loginRoot">
+    <VBox alignment="CENTER" spacing="16" maxWidth="440">
+        <padding>
+            <Insets top="24" right="24" bottom="24" left="24"/>
+        </padding>
+        <Label text="Guess Market" styleClass="app-title"/>
+        <VBox spacing="12" styleClass="login-card">
+            <Label text="User name"/>
+            <TextField fx:id="usernameField" promptText="User name"/>
+            <HBox spacing="10" alignment="CENTER_LEFT">
+                <Button fx:id="loginButton" text="Login" defaultButton="true" styleClass="action-button"/>
+                <ProgressIndicator fx:id="loginBusyIndicator" prefWidth="22" prefHeight="22"
+                                   progress="-1.0" visible="false" managed="false"/>
+                <Label fx:id="loginStatusLabel" styleClass="subtle-label"/>
+            </HBox>
+            <Label fx:id="loginErrorLabel" styleClass="error-label" wrapText="true"/>
+        </VBox>
+    </VBox>
+</StackPane>
